@@ -117,6 +117,88 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  kafka:
+    # Kafka is the asynchronous event backbone between FreshCart's independent
+    # microservices. Order, Inventory, Payment and Notification must react to each
+    # other's business facts (an order was placed, stock was reserved, payment
+    # succeeded) without services importing each other's code or making chained
+    # synchronous HTTP calls. Events go to Kafka, and consumers can be slow or down
+    # and still catch up later from the retained log.
+    #
+    # KRaft instead of ZooKeeper: Kafka 4.x manages cluster metadata inside Kafka
+    # itself through the KRaft controller quorum; ZooKeeper is gone from the stack.
+    # That removes a second distributed system to run and configure locally.
+    #
+    # Single broker: one combined broker+controller node with replication factor 1,
+    # because local development has only one machine. Production needs several
+    # brokers; the limitations are documented in docs/technologies/kafka.md.
+    #
+    # Pinned and multi-architecture, including linux/arm64 for Apple Silicon.
+    image: apache/kafka:4.4.0
+    container_name: freshcart-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      # One process serves clients as a broker and manages metadata as a controller.
+      KAFKA_PROCESS_ROLES: broker,controller
+      # Three listeners, each with one job:
+      #   PLAINTEXT      :29092 -> other containers on freshcart_network (`kafka:29092`)
+      #   PLAINTEXT_HOST :9092  -> NestJS apps running on the host (`localhost:9092`)
+      #   CONTROLLER     :29093 -> KRaft controller quorum traffic, never published
+      KAFKA_LISTENERS: CONTROLLER://:29093,PLAINTEXT://:29092,PLAINTEXT_HOST://:9092
+      # Separate internal and external listeners because an advertised address must
+      # be resolvable by the client that receives it: containers resolve the Compose
+      # service name `kafka:29092`, while host processes can only reach `localhost:9092`.
+      # One shared advertised address would break reconnects for one of the two.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      # Stable KRaft cluster ID: the broker's metadata log on the volume is tied to
+      # this ID. A new random ID on each start would make Kafka refuse to reopen it.
+      CLUSTER_ID: PQhiRj2dR5er1wlXrU3E0Q
+      # Single-broker replication: topics Kafka creates for itself (consumer offsets,
+      # transactions, share-group coordinator) default to replication factor 3,
+      # which can never be satisfied here. Setting them to 1 keeps the cluster usable.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics are provisioned deliberately when a service is implemented, with its
+      # planned partitions and retention. Auto-creation would turn a typo in a topic
+      # name into a silent topic that no consumer reads and nobody notices.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Keep the event log and KRaft metadata on the mounted volume rather than a
+      # temporary path inside the container.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    ports:
+      # Only the host-facing listener is published, and only on loopback, because
+      # host-run apps need it. The internal and controller listeners stay private.
+      - "127.0.0.1:9092:9092"
+    volumes:
+      # Persistent storage for the event log: topics, messages, consumer offsets and
+      # KRaft metadata survive broker restarts and container recreation, so events
+      # remain available for replay after a crash.
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - freshcart
+    healthcheck:
+      # kafka-broker-api-versions.sh needs a live broker to answer, so the check
+      # passes only once Kafka accepts client requests on the host listener (also
+      # reachable inside the container). Future services can wait for `healthy`.
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     # Stable, explicit name so the volume is easy to inspect and is not tied to the
@@ -126,6 +208,10 @@ volumes:
   redis_data:
     # Explicit name so AOF data is easy to inspect and survives container lifecycle.
     name: freshcart_redis_data
+
+  kafka_data:
+    # Explicit name so the Kafka event log volume is easy to inspect by name.
+    name: freshcart_kafka_data
 
 networks:
   freshcart:
