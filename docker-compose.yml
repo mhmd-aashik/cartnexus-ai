@@ -17,13 +17,22 @@
 # that checkout's running containers as part of this project.
 name: freshcart-system-design
 
+# Container timezone: containers default to UTC, which makes logs, PostgreSQL
+# timestamps and JVM apps appear hours behind the host clock. Every service gets the
+# host's local timezone through TZ (override it in .env if you are elsewhere).
 services:
   postgres:
     # Pinned to a specific patch release so upgrades are deliberate. PostgreSQL 18
     # publishes multi-architecture images, including linux/arm64 for Apple Silicon.
     image: postgres:18.7
-    container_name: freshcart-postgres
+    # Project-scoped name: the other FreshCart checkout on this machine
+    # (ai-engineering/freshcart-ai) already owns a container called
+    # `freshcart-postgres` with its own `freshcart` user/database. A distinct name
+    # lets both checkouts coexist without one silently using the other's data.
+    container_name: freshcart-system-design-postgres
     environment:
+      # Local timezone for server logs and SQL timestamps.
+      TZ: ${TZ:-Asia/Dubai}
       # Credentials come from the untracked root .env file (see .env.example).
       # Nothing secret is hardcoded here.
       POSTGRES_USER: ${POSTGRES_USER}
@@ -31,10 +40,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
       # Bound to 127.0.0.1 so the database is reachable only from this machine.
-      # Containers on the dedicated network reach it by service name instead. This
-      # keeps local development traffic off the LAN and avoids exposing the database
-      # to other machines on the network.
-      - "127.0.0.1:5432:5432"
+      # Host port 5433 because the other FreshCart checkout already publishes its
+      # PostgreSQL on 5432; the container port and the `postgres:5432` address used
+      # by other containers on freshcart_network are unchanged.
+      - "127.0.0.1:5433:5432"
     volumes:
       # A named volume lives outside the container's writable layer, so data survives
       # container restarts, recreation, and image upgrades. PostgreSQL 18 images keep
@@ -75,6 +84,8 @@ services:
     image: redis:8.12.2-alpine
     container_name: freshcart-redis
     environment:
+      # Local timezone for server logs.
+      TZ: ${TZ:-Asia/Dubai}
       # Injected from the untracked root .env file (see .env.example).
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     command:
@@ -137,6 +148,8 @@ services:
     image: apache/kafka:4.4.0
     container_name: freshcart-kafka
     environment:
+      # Local timezone for broker logs.
+      TZ: ${TZ:-Asia/Dubai}
       KAFKA_NODE_ID: 1
       # One process serves clients as a broker and manages metadata as a controller.
       KAFKA_PROCESS_ROLES: broker,controller
@@ -210,6 +223,8 @@ services:
     image: ghcr.io/kafbat/kafka-ui:v1.5.1
     container_name: freshcart-kafka-ui
     environment:
+      # Local timezone for dashboard/API timestamps.
+      TZ: ${TZ:-Asia/Dubai}
       # Cluster name shown in the dashboard and used in its API paths.
       KAFKA_CLUSTERS_0_NAME: freshcart-local
       # Connect through the internal Docker listener (`kafka:29092`) rather than
@@ -272,6 +287,8 @@ services:
     # the freshcart realm on first boot; it is skipped if the realm already exists.
     command: ["start-dev", "--import-realm"]
     environment:
+      # Local timezone for Keycloak logs and token/event timestamps.
+      TZ: ${TZ:-Asia/Dubai}
       # Bootstrap administrator, applied only when the Keycloak database is first
       # initialized. Values come from the untracked root .env (see .env.example).
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
@@ -367,6 +384,9 @@ services:
     volumes:
       # Read-only declarative configuration; Kong only reads this file.
       - ./infrastructure/kong/kong.yml:/kong/declarative/kong.yml:ro
+      # Kong's Ubuntu image ships without tzdata, so TZ=Asia/Dubai is ignored there;
+      # mounting the host timezone file keeps its logs on local time instead of UTC.
+      - /etc/localtime:/etc/localtime:ro
     networks:
       - freshcart
     healthcheck:

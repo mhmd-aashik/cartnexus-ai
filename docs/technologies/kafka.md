@@ -182,7 +182,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server localhost:9092 --delete --topic freshcart.infrastructure.verify
 
 # Confirm PostgreSQL and Redis are unaffected
-docker inspect --format '{{.Name}} {{.State.Status}} {{.State.Health.Status}}' freshcart-postgres freshcart-redis
+docker inspect --format '{{.Name}} {{.State.Status}} {{.State.Health.Status}}' freshcart-system-design-postgres freshcart-redis
 ```
 
 ## Current implementation status

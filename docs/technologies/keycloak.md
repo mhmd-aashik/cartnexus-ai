@@ -1,9 +1,9 @@
 # Keycloak in FreshCart AI
 
-> **Status:** infrastructure configured; runtime verification (database provisioning,
-> Keycloak startup, realm/client/role checks) is **pending** — it is blocked by a
-> container-name/port conflict with another FreshCart checkout on this machine.
-> See "Current implementation status" at the end.
+> **Status:** infrastructure configured, started, and manually verified: dedicated
+> `keycloak_db` database/role provisioned, Keycloak 26.8.4 healthy, realm
+> `freshcart`, roles and both PKCE clients imported. No frontend or service uses it
+> yet. See "Current implementation status" at the end.
 
 ## Keycloak's responsibilities in FreshCart
 
@@ -221,9 +221,15 @@ The local setup is deliberately minimal and unsuitable for production:
   dependency and `freshcart` network; importable realm JSON with roles `customer`
   and `admin` and PKCE public clients `freshcart-customer`/`freshcart-admin`;
   idempotent DB provisioning script; `.env.example` entries.
-- **Verified:** not yet — database provisioning, Keycloak startup, health, admin
-  console, realm/client/role checks and the discovery endpoint are pending because
-  this project's PostgreSQL could not start while another checkout's container held
-  the name `freshcart-postgres` and port 5432.
+- **Verified:** `scripts/provision-keycloak-db.sh` created role `keycloak` and
+  database `keycloak_db` (owned by `keycloak`, `PUBLIC` access revoked); Keycloak
+  started `healthy` on `127.0.0.1:8081->8080` with timezone `Asia/Dubai`; realm
+  `freshcart` imported (`Realm 'freshcart' imported`) and served at
+  `/realms/freshcart`; `/admin/` redirects to `/admin/master/console/` (HTTP 200);
+  discovery document returns issuer `http://localhost:8081/realms/freshcart` with
+  `code_challenge_methods_supported: ['plain', 'S256']`; the Keycloak database
+  contains realm roles `customer` and `admin` and clients `freshcart-customer` and
+  `freshcart-admin` (public, standard flow enabled, implicit and direct access
+  grants disabled, `pkce.code.challenge.method=S256`).
 - **Not implemented:** Kong integration, frontend login/registration, JWT validation
   in services, any custom themes, per-service client credentials.

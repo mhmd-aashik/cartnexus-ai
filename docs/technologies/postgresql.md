@@ -56,7 +56,16 @@ Services exchange data only through explicitly defined APIs and events.
 ### Key configuration decisions
 
 - Image `postgres:18.7`, pinned and multi-architecture (includes `linux/arm64`).
-- Port published as `127.0.0.1:5432:5432` — reachable from the host only over loopback.
+- Container name `freshcart-system-design-postgres`: the other FreshCart checkout on
+  this machine (`ai-engineering/freshcart-ai`) already owns a container named
+  `freshcart-postgres` with its own `freshcart` user/database, so this project uses a
+  project-scoped name and never shares that container's data.
+- Port published as `127.0.0.1:5433:5432` — reachable from the host only over
+  loopback. Host port 5433 is used because the other checkout already publishes its
+  PostgreSQL on 5432; inside `freshcart_network` other containers still reach this
+  database as `postgres:5432`.
+- Superuser/database from `.env`: user `freshcart_admin`, initial database `postgres`
+  (the standard maintenance database, not an application database).
 - Named volume `freshcart_postgres_data` mounted at `/var/lib/postgresql`, the data
   root used by PostgreSQL 18 images (version 17 and earlier used
   `/var/lib/postgresql/data`).
@@ -72,7 +81,7 @@ docker compose up -d postgres
 
 # Container running and health status
 docker compose ps
-docker inspect --format '{{.State.Health.Status}}' freshcart-postgres
+docker inspect --format '{{.State.Health.Status}}' freshcart-system-design-postgres
 
 # Connectivity
 docker compose exec postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
@@ -81,7 +90,7 @@ docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELE
 # Volume mount and data path
 docker volume inspect freshcart_postgres_data
 docker compose exec postgres printenv PGDATA
-docker inspect --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{"\n"}}{{end}}' freshcart-postgres
+docker inspect --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{"\n"}}{{end}}' freshcart-system-design-postgres
 
 # Stop without deleting the volume
 docker compose down
@@ -89,6 +98,12 @@ docker compose down
 
 ## Current implementation status
 
-- PostgreSQL 18.7 container configured and verified locally as a single container.
-- No service databases, roles, schemas, or tables created.
+- PostgreSQL 18.7 container `freshcart-system-design-postgres` running and healthy on
+  `127.0.0.1:5433`, verified manually: `pg_isready` accepting connections, server
+  version `18.7`, timezone `Asia/Dubai`, databases `postgres`, `template0`,
+  `template1` with superuser `freshcart_admin`, volume `freshcart_postgres_data`.
+- Runs alongside the other checkout's `freshcart-postgres` (port 5432) without sharing
+  its container, port, or volume.
+- No service databases, roles, schemas, or tables created except the pending Keycloak
+  database provisioning (see `keycloak.md`).
 - No microservice is connected to PostgreSQL yet.
