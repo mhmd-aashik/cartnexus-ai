@@ -317,6 +317,67 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  kong:
+    # FreshCart needs one stable entry point in front of its independent frontends
+    # and microservices. Without a gateway, every client would have to know each
+    # service's host and port, and CORS, rate limiting and (later) token validation
+    # would be reimplemented in every app. Kong handles those cross-cutting concerns
+    # once at the edge.
+    #
+    # DB-less mode (`KONG_DATABASE=off`): Kong loads its entire configuration from
+    # the mounted declarative YAML instead of a database. The local stack stays
+    # smaller (no Kong Postgres database), startup is deterministic, and the config
+    # is reviewed and version-controlled in Git. The trade-off: entities cannot be
+    # changed incrementally through the Admin API; any edit means updating the YAML
+    # and reloading the whole configuration (see docs/technologies/kong.md).
+    #
+    # Admin API: it can add, change or delete routes and plugins, so it must never
+    # be publicly reachable. It is bound to localhost only, separate from the proxy
+    # listener, and must not be exposed through any frontend or ingress.
+    #
+    # Authorization boundary: Kong can enforce coarse rules (rate limits, CORS, and
+    # later "is this a valid Keycloak token with role X?"), but it does not know
+    # business relationships such as "does this order belong to this customer?".
+    # Passing a Kong route never replaces the owning service's own authorization.
+    #
+    # API versioning: planned routes use the /api/v1/ prefix (see kong.yml), so a
+    # future breaking API can live under /api/v2/ without breaking older clients.
+    #
+    # Pinned and multi-architecture, including linux/arm64 for Apple Silicon.
+    image: kong:3.9.5
+    container_name: freshcart-kong
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/declarative/kong.yml
+      # Internal listener addresses; both are published to localhost only below.
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      # Local development logging: write access and error logs to the container's
+      # stdout/stderr so `docker compose logs kong` shows traffic, with `info` level.
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_LOG_LEVEL: info
+    ports:
+      # Proxy listener: the single entry point for FreshCart API traffic.
+      - "127.0.0.1:8000:8000"
+      # Admin API: management and inspection, localhost only and never exposed publicly.
+      - "127.0.0.1:8001:8001"
+    volumes:
+      # Read-only declarative configuration; Kong only reads this file.
+      - ./infrastructure/kong/kong.yml:/kong/declarative/kong.yml:ro
+    networks:
+      - freshcart
+    healthcheck:
+      # `kong health` is Kong's supported CLI check of the node's running services.
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     # Stable, explicit name so the volume is easy to inspect and is not tied to the
