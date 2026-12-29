@@ -199,6 +199,44 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  kafka-ui:
+    # Kafbat UI gives FreshCart a visual window into the Kafka event log. Without
+    # it, inspecting asynchronous microservice communication means remembering
+    # long kafka-topics/kafka-console-consumer CLI commands. With it we can see
+    # which topics exist, what messages flow between Order, Inventory, Payment and
+    # Notification, and whether a consumer is keeping up or falling behind on lag.
+    #
+    # Pinned and multi-architecture: the v1.5.1 image index includes linux/arm64.
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1
+    container_name: freshcart-kafka-ui
+    environment:
+      # Cluster name shown in the dashboard and used in its API paths.
+      KAFKA_CLUSTERS_0_NAME: freshcart-local
+      # Connect through the internal Docker listener (`kafka:29092`) rather than
+      # the host listener: the UI container lives on freshcart_network where the
+      # Compose DNS name `kafka` resolves and the advertised internal address
+      # works. `localhost:9092` would point back at the UI container itself.
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      # Read-only mode rejects mutating API calls (creating or deleting topics,
+      # publishing messages, resetting offsets), so browsing events cannot change
+      # FreshCart data by accident.
+      KAFKA_CLUSTERS_0_READONLY: "true"
+      # Dynamic cluster configuration lets clusters be added or changed in the UI
+      # at runtime. Disabled so docker-compose.yml stays the single source of truth.
+      DYNAMIC_CONFIG_ENABLED: "false"
+    ports:
+      # The dashboard has no login (auth is disabled) and only suits local use, so
+      # it is bound to loopback and never exposed to the network.
+      - "127.0.0.1:8080:8080"
+    networks:
+      - freshcart
+    depends_on:
+      kafka:
+        # Wait for the broker's health check instead of just container start, so
+        # the UI does not boot against a Kafka that is still initializing.
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     # Stable, explicit name so the volume is easy to inspect and is not tied to the
