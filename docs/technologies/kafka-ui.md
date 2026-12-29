@@ -133,7 +133,7 @@ curl -s http://localhost:8080/api/clusters/freshcart-local/topics
 
 # Kafka and other infrastructure unaffected
 docker inspect --format '{{.Name}} {{.State.Status}} {{.State.Health.Status}}' \
-  freshcart-kafka freshcart-system-design-postgres freshcart-redis
+  freshcart-kafka freshcart-postgres freshcart-redis
 ```
 
 ## Current implementation status

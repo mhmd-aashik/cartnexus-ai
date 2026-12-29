@@ -199,7 +199,7 @@ curl -i http://localhost:8000/
 
 # Other infrastructure unaffected
 docker inspect --format '{{.Name}} {{.State.Status}} {{.State.Health.Status}}' \
-  freshcart-system-design-postgres freshcart-redis freshcart-kafka freshcart-kafka-ui 2>/dev/null || true
+  freshcart-postgres freshcart-redis freshcart-kafka freshcart-kafka-ui 2>/dev/null || true
 ```
 
 ## DB-less mode limitations
