@@ -1,0 +1,126 @@
+# FreshCart AI — User Service
+
+Independent NestJS microservice for FreshCart AI. It will eventually manage
+customer profiles, delivery addresses and preferences. Authentication and identity
+management remain Keycloak's responsibility; this service never stores passwords or
+issues tokens.
+
+## Responsibilities
+
+- **Planned:** customer profile data (name, addresses, preferences) keyed by the
+  Keycloak subject (`sub`) claim.
+- **Not this service:** credentials, login, sessions, tokens, roles (Keycloak) and
+  all other domains (catalogue, cart, inventory, orders, payments, notifications, AI).
+
+No business endpoints are implemented yet. The only endpoint currently exposed is
+the infrastructure health check.
+
+## Independent application structure
+
+This directory is a completely standalone NestJS application:
+
+- Own `package.json`, `bun.lock`, `tsconfig.json`, `nest-cli.json` and build output
+  (`dist/`); it does not use Nx, Turborepo, workspaces, or a root `package.json`.
+- No shared runtime packages and no imports from another FreshCart service.
+- No nested Git repository; Git history is owned by the FreshCart root repository.
+
+```
+user-service/
+├── src/
+│   ├── health/
+│   │   ├── health.controller.ts   # GET /health (outside prefix/versioning)
+│   │   └── health.module.ts
+│   ├── app.module.ts
+│   └── main.ts                    # bootstrap: prefix, versioning, shutdown hooks
+├── .env.example
+├── .gitignore
+├── nest-cli.json
+├── package.json
+├── tsconfig.json
+└── tsconfig.build.json
+```
+
+## Current dependencies
+
+| Package | Purpose |
+|---|---|
+| `@nestjs/common` | Nest decorators and core APIs (`Module`, `Controller`, versioning, lifecycle). |
+| `@nestjs/core` | Application bootstrap (`NestFactory`) and runtime. |
+| `@nestjs/platform-express` | Express HTTP adapter used by Nest. |
+| `reflect-metadata` | Required by Nest's decorator metadata / dependency injection. |
+| `rxjs` | Observable utilities used internally by Nest. |
+
+Dev/build tooling: `@nestjs/cli` (build/start), `@nestjs/schematics` (CLI code
+generation), `typescript` (compilation), `@types/node`, `@types/express`, `oxlint` +
+`oxlint-tsgolint` (linting), `prettier` (formatting).
+
+No testing frameworks or test files are installed.
+
+## Commands
+
+Run from `user-service/`:
+
+```bash
+bun install          # install dependencies
+bun run dev          # development: nest start --watch (recompiles on change)
+bun run start        # start once without watch
+bun run build        # TypeScript compilation to dist/ via nest build
+bun run start:prod   # production start: bun dist/main.js
+bun run lint         # oxlint --type-aware src/
+bun run format       # prettier --write "src/**/*.ts"
+```
+
+`start:prod` runs the compiled output with **Bun**. Verification confirmed Bun
+1.5 executes the compiled decorator metadata correctly (`design:paramtypes`
+present), so Nest dependency injection works on the Bun runtime.
+
+## Configuration
+
+- `PORT` environment variable sets the HTTP port; default is `4001`.
+- Copy `.env.example` to `.env` for local overrides. `.env` files are excluded from
+  Git by both the root and the service `.gitignore`; `.env.example` is the template.
+- TypeScript strict mode is enabled in `tsconfig.json` (`"strict": true`).
+
+## API conventions
+
+- Global prefix: `api`.
+- URI versioning with default version `1` → business routes will be served under
+  `/api/v1/...` (a future breaking API can move to `/api/v2/...`).
+- Health endpoint: `GET /health`, deliberately excluded from both the global prefix
+  and API versioning so it stays stable for probes.
+
+Response:
+
+```json
+{
+  "status": "ok",
+  "service": "user-service",
+  "timestamp": "2026-12-29T20:24:02.907Z"
+}
+```
+
+## Planned integrations (not implemented)
+
+- **PostgreSQL + Drizzle ORM:** the service will own its own database with a
+  dedicated role, created when that work is scheduled. No database client or schema
+  exists yet.
+- **Keycloak:** the service will verify Keycloak-issued JWTs and use the subject
+  claim to key profiles. No auth code, guards, or Keycloak client exists yet.
+- **Kong:** a route such as `/api/v1/users` → `user-service:4001` will be added to
+  `infrastructure/kong/kong.yml` when endpoints exist. No route is configured.
+
+## Manual verification
+
+```bash
+# From user-service/
+bun install
+bun run build
+bun run start:prod
+
+# In another terminal
+curl -s http://localhost:4001/health
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4001/api/v1/health   # 404
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4001/                 # 404
+```
+
+See `docs/architecture/user-service.md` for the architecture notes.

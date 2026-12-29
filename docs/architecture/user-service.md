@@ -1,0 +1,163 @@
+# User Service Architecture
+
+> **Status:** initialized and verified as a standalone NestJS application with one
+> infrastructure health endpoint. No business features are implemented.
+
+## Responsibilities
+
+The User Service is the eventual owner of **customer profile data**:
+
+- display name and customer preferences;
+- delivery addresses;
+- any profile attributes tied to a customer identity.
+
+It is **not** responsible for authentication or identity. Keycloak owns credentials,
+login, sessions, token issuance and roles (`customer`, `admin`). The service never
+stores passwords, issues tokens, or manages roles.
+
+## Independent application structure
+
+`user-service/` is a fully independent NestJS project:
+
+- Its own `package.json`, `bun.lock`, `tsconfig.json`, `tsconfig.build.json`,
+  `nest-cli.json`, `src/`, `dist/`, `.env` support and `.gitignore`.
+- No Nx, no Turborepo, no package workspaces, no root `package.json`, no shared
+  runtime packages, and no source imports from other FreshCart services.
+- No nested `.git`; the root repository owns Git history.
+- Other services and the repository root are untouched by changes here.
+
+| File | Role |
+|---|---|
+| `src/main.ts` | Bootstrap: Express app via `NestFactory`, global prefix `api`, URI versioning default `1`, graceful shutdown hooks, `PORT` (default `4001`). |
+| `src/app.module.ts` | Root module; currently imports only `HealthModule`. |
+| `src/health/health.module.ts` | Groups the infrastructure health endpoint. |
+| `src/health/health.controller.ts` | `GET /health`, version-neutral and excluded from the global prefix. |
+| `tsconfig.json` | Strict TypeScript (`strict: true`), decorators + metadata enabled, ESM (`nodenext`). |
+| `.env.example` | Template for `PORT`; copy to `.env` locally (ignored by Git). |
+
+## Current dependencies and their purpose
+
+| Dependency | Type | Purpose |
+|---|---|---|
+| `@nestjs/common` | runtime | Nest decorators, controller/module infrastructure, versioning API. |
+| `@nestjs/core` | runtime | `NestFactory`, application context and lifecycle. |
+| `@nestjs/platform-express` | runtime | Express adapter for HTTP. |
+| `reflect-metadata` | runtime | Decorator metadata required by Nest's DI. |
+| `rxjs` | runtime | Reactive utilities used by Nest internals. |
+| `@nestjs/cli` | dev | `nest build`, `nest start`, `--watch`. |
+| `@nestjs/schematics` | dev | Schematic support used by the Nest CLI. |
+| `typescript` | dev | Compiler used by `nest build` and type checking. |
+| `@types/node`, `@types/express` | dev | Type definitions. |
+| `oxlint`, `oxlint-tsgolint` | dev | Fast linting (`bun run lint`). |
+| `prettier` | dev | Formatting (`bun run format`). |
+
+Deliberately **not installed:** Jest, Vitest, Playwright, Supertest or any testing
+package; Drizzle/PostgreSQL/Redis/Kafka clients; Swagger; authentication libraries.
+No test files exist.
+
+## Startup commands
+
+Run inside `user-service/`:
+
+| Command | Action |
+|---|---|
+| `bun install` | Install dependencies from `package.json` into local `node_modules/` and `bun.lock`. |
+| `bun run dev` | `nest start --watch` — development with recompilation. |
+| `bun run start` | `nest start` — compile and run once. |
+| `bun run build` | `nest build` — TypeScript compile to `dist/`. |
+| `bun run start:prod` | `bun dist/main.js` — run the compiled production build on Bun. |
+
+**Bun + decorator metadata:** `start:prod` uses Bun as the runtime. This was verified
+by running the compiled app and by checking that TypeScript's emitted
+`design:paramtypes` metadata is readable under Bun (`Reflect.getMetadata` returned
+the injected class), so Nest dependency injection behaves the same on Bun. Bun is
+used as the package manager everywhere and as the production runtime; the Nest CLI
+`dev`/`start`/`build` commands remain the standard Nest tooling.
+
+## API versioning convention
+
+- Global prefix: `/api`.
+- URI-based versioning, default version `1`.
+- Future business routes are therefore reachable at `/api/v1/<resource>`.
+- A breaking change can later ship as `/api/v2/<resource>` without breaking existing
+  frontend clients.
+- The prefix and default version are configured in `src/main.ts`.
+
+## Health endpoint
+
+| | |
+|---|---|
+| Method / path | `GET /health` |
+| Prefix | Excluded from `/api` (`setGlobalPrefix` `exclude`) |
+| Versioning | `VERSION_NEUTRAL` — no `/v1` segment |
+| Response | `{ "status": "ok", "service": "user-service", "timestamp": "<ISO-8601>" }` |
+
+Health is infrastructure, not a business API: probes must keep working when the
+customer API version changes, and it should never expose business data.
+
+## Graceful shutdown
+
+`app.enableShutdownHooks()` is enabled in `src/main.ts`. When the process receives
+`SIGTERM`/`SIGINT`, Nest runs lifecycle hooks (`onModuleDestroy`, `onApplicationShutdown`,
+etc.) so the service stops accepting new work, in-flight requests finish, and
+resources such as a future database connection pool close cleanly instead of being
+cut off mid-request.
+
+## Planned integrations (not implemented)
+
+| Integration | Plan | Current state |
+|---|---|---|
+| PostgreSQL + Drizzle ORM | Own database and dedicated role for customer profiles; schema and migrations owned by this service. | Nothing configured; no client installed. |
+| Keycloak | Verify Keycloak-issued JWTs on protected endpoints; key profiles by the `sub` claim; realm roles `customer`/`admin` enforced in the service where business rules require. | Nothing configured; no guards or clients installed. |
+| Kong | Route `/api/v1/users` (planned) through the gateway to this service's port 4001. | No route exists in `infrastructure/kong/kong.yml`. |
+
+## Implementation status
+
+**Implemented**
+
+- Standalone NestJS 12 application (ESM, Express adapter) initialized with Bun and
+  no nested Git repository.
+- Strict TypeScript configuration; sample controller/service and test setup removed.
+- `PORT` env with default `4001`.
+- Global prefix `api` and URI versioning default `1`.
+- Dedicated `HealthModule`/`HealthController` serving `GET /health`, excluded from
+  prefix and versioning.
+- Graceful shutdown hooks.
+- `.env.example`, service `.gitignore`, `README.md`, and these architecture notes.
+- Verified: `bun install`, `bun run build`, `bun run start:prod` on Bun, `GET /health`
+  response, `PORT` override, decorator metadata under Bun, lint and format check.
+
+**Not implemented**
+
+- Customer profile, address or preference endpoints.
+- Authentication/JWT guards, database access, Drizzle schema, Kong route, Dockerfile.
+- Any automated tests (none are to be created in this project).
+
+## Manual verification
+
+```bash
+cd user-service
+
+# Dependencies and compile checks
+bun install
+bun run format
+bun run lint
+bun run build
+
+# Production start with Bun (default port 4001)
+bun run start:prod
+curl -s http://localhost:4001/health
+# expect: {"status":"ok","service":"user-service","timestamp":"..."}
+
+# Health is outside prefix/versioning, no business routes exist
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4001/api/v1/health   # 404
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4001/                 # 404
+
+# Custom port
+PORT=4100 bun run start
+curl -s http://localhost:4100/health
+
+# Confirm no test tooling or test files
+grep -Ei 'jest|vitest|playwright|supertest' package.json || echo "no test dependencies"
+find src -name '*spec*' -o -name '*.test.*'
+```
