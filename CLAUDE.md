@@ -18,6 +18,36 @@ developer before proceeding.
   - PostgreSQL, Drizzle ORM, and Redis for persistence and caching.
   - OpenRouter-powered AI Service with RAG and tool calling.
 
+## Independent Project Structure
+
+- Each backend service is a completely independent NestJS project.
+- Each frontend is a completely independent Next.js project.
+- Each application independently manages its own dependencies, lockfile,
+  configuration, source code, Dockerfile, and build process.
+- Do not use Nx, Turborepo, NestJS monorepo mode, package workspaces, or shared
+  runtime packages.
+- Do not create a root-level `package.json`.
+- Do not import source code across services; services communicate only through
+  explicitly defined APIs and events when required.
+
+### Root-Level Directories
+
+| Directory | Role |
+|---|---|
+| `customer-app/` | Independent Next.js customer frontend. |
+| `admin-app/` | Independent Next.js admin frontend. |
+| `user-service/` | Independent NestJS user microservice. |
+| `catalogue-service/` | Independent NestJS catalogue microservice. |
+| `cart-service/` | Independent NestJS cart microservice. |
+| `inventory-service/` | Independent NestJS inventory microservice. |
+| `order-service/` | Independent NestJS order microservice. |
+| `payment-service/` | Independent NestJS payment microservice. |
+| `notification-service/` | Independent NestJS notification microservice. |
+| `ai-service/` | Independent NestJS AI microservice (OpenRouter, RAG, tool calling). |
+| `infrastructure/` | Infrastructure configuration (Docker, gateway, etc.). |
+| `docs/` | Project-specific documentation, including technology documentation. |
+| `scripts/` | Project utility scripts. |
+
 ## Documentation and Code Comments
 
 - Write meaningful educational code comments that explain the why, not just the what.
