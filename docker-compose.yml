@@ -1,0 +1,67 @@
+# FreshCart local infrastructure.
+#
+# PostgreSQL runs in a container instead of being installed on the host so every
+# developer gets the exact same server version and clean teardown without touching
+# host packages. It is the durable system of record for the platform's relational
+# data; the microservices and their schemas arrive in later steps.
+#
+# Database ownership: FreshCart does NOT create one shared application database.
+# Each microservice will receive its own database and dedicated role when that
+# service is implemented, using the local superuser credentials below to provision
+# them. A service must never connect to, read, or write another service's database,
+# because that would couple independent deployments and bypass the owning service's
+# API and events.
+
+services:
+  postgres:
+    # Pinned to a specific patch release so upgrades are deliberate. PostgreSQL 18
+    # publishes multi-architecture images, including linux/arm64 for Apple Silicon.
+    image: postgres:18.7
+    container_name: freshcart-postgres
+    environment:
+      # Credentials come from the untracked root .env file (see .env.example).
+      # Nothing secret is hardcoded here.
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      # Bound to 127.0.0.1 so the database is reachable only from this machine.
+      # Containers on the dedicated network reach it by service name instead. This
+      # keeps local development traffic off the LAN and avoids exposing the database
+      # to other machines on the network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # A named volume lives outside the container's writable layer, so data survives
+      # container restarts, recreation, and image upgrades. PostgreSQL 18 images keep
+      # their data under /var/lib/postgresql (declared VOLUME), unlike version 17 and
+      # earlier where the path was /var/lib/postgresql/data.
+      - postgres_data:/var/lib/postgresql
+    networks:
+      - freshcart
+    healthcheck:
+      # pg_isready reports whether the server is accepting connections. Without it a
+      # dependent process could start while PostgreSQL is still initializing the data
+      # directory; `docker compose ps` and future services can then wait on `healthy`.
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    # Stable, explicit name so the volume is easy to inspect and is not tied to the
+    # directory name. Remove it only with an explicit `docker compose down -v`.
+    name: freshcart_postgres_data
+
+networks:
+  freshcart:
+    # Dedicated bridge network shared by FreshCart containers. Services reach
+    # PostgreSQL as `postgres:5432` on this network without publishing extra ports.
+    name: freshcart_network
+    driver: bridge
