@@ -237,6 +237,86 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  keycloak:
+    # FreshCart uses Keycloak as the single, centralized identity provider so no
+    # microservice or frontend implements password storage, login, token issuance
+    # or session management. Keycloak owns authentication; the User Service owns
+    # only grocery profile data (addresses, preferences) keyed by Keycloak's
+    # subject id and never sees credentials or tokens in its database.
+    #
+    # Dedicated database: Keycloak stores its own schema (realms, clients, roles,
+    # sessions) in its own `keycloak_db` database and `keycloak` role, never in a
+    # business service's database. Sharing a database would couple Keycloak's
+    # migrations to unrelated services and let either side break the other.
+    #
+    # Roles are separated: the `customer` realm role is for shopping features and
+    # the `admin` realm role is for the admin app. Keeping them distinct means a
+    # normal customer can never reach admin APIs by accident, and admin access is
+    # granted only deliberately. New customers are not given `admin`.
+    #
+    # Clients use Authorization Code Flow with PKCE (S256) because both frontends
+    # are public browser apps that cannot keep a client secret. PKCE binds the
+    # authorization code to the app that started the flow, so a stolen code cannot
+    # be redeemed elsewhere. Implicit flow is disabled (it leaks tokens in URLs)
+    # and direct access grants are disabled (apps must never handle passwords).
+    #
+    # Development mode (`start-dev`) is for local development only: it speaks plain
+    # HTTP, relaxes hostname/TLS checks and skips production startup optimizations.
+    # It must never be used in production, where `start` runs with HTTPS, explicit
+    # hostname, and secrets from a real secret store.
+    #
+    # Pinned and multi-architecture, including linux/arm64 for Apple Silicon.
+    image: quay.io/keycloak/keycloak:26.8.4
+    container_name: freshcart-keycloak
+    # --import-realm imports ./infrastructure/keycloak/freshcart-realm.json into
+    # the freshcart realm on first boot; it is skipped if the realm already exists.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      # Bootstrap administrator, applied only when the Keycloak database is first
+      # initialized. Values come from the untracked root .env (see .env.example).
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # Connect to the dedicated database on the existing PostgreSQL container via
+      # the internal Docker network, never through the published host port.
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      # Health endpoints (/health/ready, /health/live) live on the management
+      # interface on port 9000 and are only exposed when health is enabled.
+      KC_HEALTH_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+    ports:
+      # Published on host port 8081 because 8080 belongs to Kafka UI. Bound to
+      # localhost so the identity provider is not reachable from the network.
+      - "127.0.0.1:8081:8080"
+    volumes:
+      # Read-only realm definition: no users, passwords, private keys or client
+      # secrets are stored in it.
+      - ./infrastructure/keycloak/freshcart-realm.json:/opt/keycloak/data/import/freshcart-realm.json:ro
+    networks:
+      - freshcart
+    depends_on:
+      postgres:
+        # Keycloak cannot start before PostgreSQL is ready to accept connections.
+        condition: service_healthy
+    healthcheck:
+      # The Keycloak image has no curl or wget, so probe the management health
+      # endpoint with bash's /dev/tcp. /health/ready returns 200 only when Keycloak
+      # is fully started and ready to serve requests.
+      test:
+        [
+          "CMD",
+          "/bin/bash",
+          "-c",
+          "{ printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3; grep -q '200 OK' <&3; } 3<>/dev/tcp/127.0.0.1/9000",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     # Stable, explicit name so the volume is easy to inspect and is not tied to the
