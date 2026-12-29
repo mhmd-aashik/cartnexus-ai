@@ -1,11 +1,7 @@
 import { registerAs } from '@nestjs/config';
 import { validateEnv, type NodeEnv } from './env.validation.js';
 
-// Typed application configuration, registered under the `app` namespace.
-// Access it through ConfigService (for example `configService.get('app', { infer: true })`)
-// instead of reading process.env across the codebase. That keeps the shape of the
-// config in one place: renaming a variable or changing its type updates one file
-// and TypeScript reports every consumer that needs adjusting.
+// Typed `app` config; consumers read it via ConfigService instead of process.env.
 export interface AppConfig {
   nodeEnv: NodeEnv;
   port: number;

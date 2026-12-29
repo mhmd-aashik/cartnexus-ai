@@ -8,10 +8,7 @@ export interface HealthResponse {
   timestamp: string;
 }
 
-// Infrastructure health endpoint. It is intentionally separate from versioned
-// business APIs: load balancers, container health checks and Kong have to know
-// whether the process is alive without depending on /api/v1/ contracts, and this
-// route stays stable across API versions.
+// Infrastructure probe: stable across API versions, outside the global prefix and versioning.
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(

@@ -1,61 +1,31 @@
-# FreshCart local infrastructure.
-#
-# PostgreSQL runs in a container instead of being installed on the host so every
-# developer gets the exact same server version and clean teardown without touching
-# host packages. It is the durable system of record for the platform's relational
-# data; the microservices and their schemas arrive in later steps.
-#
-# Database ownership: FreshCart does NOT create one shared application database.
-# Each microservice will receive its own database and dedicated role when that
-# service is implemented, using the local superuser credentials below to provision
-# them. A service must never connect to, read, or write another service's database,
-# because that would couple independent deployments and bypass the owning service's
-# API and events.
+# FreshCart local infrastructure: PostgreSQL, Redis, Kafka, Kafka UI, Keycloak, Kong.
 
-# Explicit Compose project name. The directory basename (`freshcart-ai`) is shared
-# with another FreshCart checkout on this machine, and Compose would otherwise treat
-# that checkout's running containers as part of this project.
+# Distinct Compose project name to avoid clashing with other FreshCart checkouts.
 name: freshcart-system-design
 
-# Container timezone: containers default to UTC, which makes logs, PostgreSQL
-# timestamps and JVM apps appear hours behind the host clock. Every service gets the
-# host's local timezone through TZ (override it in .env if you are elsewhere).
+# Containers default to UTC; TZ aligns logs and timestamps with the host clock.
 services:
   postgres:
-    # Pinned to a specific patch release so upgrades are deliberate. PostgreSQL 18
-    # publishes multi-architecture images, including linux/arm64 for Apple Silicon.
+    # Pinned, multi-arch image (linux/arm64) so upgrades are deliberate.
     image: postgres:18.7
-    # Only container_name changes here: the Compose service stays `postgres` so
-    # containers on freshcart_network keep resolving the database as postgres:5432
-    # (Keycloak's KC_DB_URL depends on it). The container follows the freshcart-*
-    # naming convention used by the other containers.
+    # Service name stays `postgres` for internal DNS (postgres:5432); follows freshcart-* naming.
     container_name: freshcart-postgres
     environment:
-      # Local timezone for server logs and SQL timestamps.
       TZ: ${TZ:-Asia/Dubai}
-      # Credentials come from the untracked root .env file (see .env.example).
-      # Nothing secret is hardcoded here.
+      # Secrets come from the untracked root .env (see .env.example).
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      # Bound to 127.0.0.1 so the database is reachable only from this machine.
-      # Host port 5433 because the other FreshCart checkout already publishes its
-      # PostgreSQL on 5432; the container port and the `postgres:5432` address used
-      # by other containers on freshcart_network are unchanged.
+      # Loopback only; host port 5433 avoids the other FreshCart checkout on 5432.
       - "127.0.0.1:5433:5432"
     volumes:
-      # A named volume lives outside the container's writable layer, so data survives
-      # container restarts, recreation, and image upgrades. PostgreSQL 18 images keep
-      # their data under /var/lib/postgresql (declared VOLUME), unlike version 17 and
-      # earlier where the path was /var/lib/postgresql/data.
+      # Named volume preserves data across restarts; PG18 data root is /var/lib/postgresql.
       - postgres_data:/var/lib/postgresql
     networks:
       - freshcart
     healthcheck:
-      # pg_isready reports whether the server is accepting connections. Without it a
-      # dependent process could start while PostgreSQL is still initializing the data
-      # directory; `docker compose ps` and future services can then wait on `healthy`.
+      # pg_isready gates dependent startup on a ready server.
       test:
         [
           "CMD-SHELL",
@@ -68,55 +38,35 @@ services:
     restart: unless-stopped
 
   redis:
-    # Redis is FreshCart's low-latency store for ephemeral or rebuildable data:
-    # product caches, shopping carts, temporary AI conversation context, and (if
-    # needed) API Gateway rate-limit counters. It is NOT a replacement for
-    # PostgreSQL: PostgreSQL remains the transactional system of record, while Redis
-    # is for fast, short-lived slices. Anything a service cannot afford to lose
-    # permanently belongs in that service's PostgreSQL database.
-    #
-    # Key namespaces: every service shares this single Redis instance, so each one
-    # must prefix its keys with its own namespace (for example `catalogue:`, `cart:`,
-    # `ai:`) and must never read or delete another service's keys. Redis has no
-    # schemas or access control per key, so this convention is the only boundary.
-    #
-    # Pinned and multi-architecture, including linux/arm64 for Apple Silicon.
+    # Ephemeral/rebuildable store (caches, carts, AI context); PostgreSQL stays the system of record.
+    # Each service must prefix its own keys (e.g. `cart:`) and never touch another's.
+    # Pinned, multi-arch image (linux/arm64).
     image: redis:8.12.2-alpine
     container_name: freshcart-redis
     environment:
-      # Local timezone for server logs.
       TZ: ${TZ:-Asia/Dubai}
-      # Injected from the untracked root .env file (see .env.example).
+      # Injected from the untracked root .env (see .env.example).
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     command:
       - redis-server
-      # AOF logs every write so data is not limited to an in-memory snapshot. With
-      # the named volume below, carts and temporary context survive a container
-      # restart instead of silently disappearing when Redis restarts.
+      # AOF plus the named volume preserves carts/context across restarts.
       - --appendonly
       - "yes"
       - --appendfsync
       - everysec
-      # Authentication is required even though the port is loopback-only: any local
-      # process, or a misconfigured container on the shared network, could otherwise
-      # read or flush FreshCart data without credentials.
+      # Auth required even on loopback to block unauthenticated clients.
       - --requirepass
       - ${REDIS_PASSWORD}
     ports:
-      # Bound to 127.0.0.1 so Redis is reachable only from this machine, matching
-      # the PostgreSQL exposure rule. Containers use `redis:6379` on the shared
-      # network instead.
+      # Loopback only; containers use redis:6379.
       - "127.0.0.1:6379:6379"
     volumes:
-      # Named volume keeps the AOF files (under /data/appendonlydir in Redis 7+)
-      # outside the container layer so they survive restarts and recreation.
+      # AOF files live under /data/appendonlydir.
       - redis_data:/data
     networks:
       - freshcart
     healthcheck:
-      # Authenticated PING: once requirepass is set, an unauthenticated check is
-      # always rejected. Passing the password through REDISCLI_AUTH keeps it out of
-      # the process arguments. The check only passes when the reply is PONG.
+      # Authenticated PING via REDISCLI_AUTH (keeps password out of argv); passes only on PONG.
       test:
         [
           "CMD-SHELL",
@@ -129,78 +79,46 @@ services:
     restart: unless-stopped
 
   kafka:
-    # Kafka is the asynchronous event backbone between FreshCart's independent
-    # microservices. Order, Inventory, Payment and Notification must react to each
-    # other's business facts (an order was placed, stock was reserved, payment
-    # succeeded) without services importing each other's code or making chained
-    # synchronous HTTP calls. Events go to Kafka, and consumers can be slow or down
-    # and still catch up later from the retained log.
-    #
-    # KRaft instead of ZooKeeper: Kafka 4.x manages cluster metadata inside Kafka
-    # itself through the KRaft controller quorum; ZooKeeper is gone from the stack.
-    # That removes a second distributed system to run and configure locally.
-    #
-    # Single broker: one combined broker+controller node with replication factor 1,
-    # because local development has only one machine. Production needs several
-    # brokers; the limitations are documented in docs/technologies/kafka.md.
-    #
-    # Pinned and multi-architecture, including linux/arm64 for Apple Silicon.
+    # Async event backbone between independent services; KRaft only, single local broker (see kafka.md).
+    # Pinned, multi-arch image (linux/arm64).
     image: apache/kafka:4.4.0
     container_name: freshcart-kafka
     environment:
-      # Local timezone for broker logs.
       TZ: ${TZ:-Asia/Dubai}
       KAFKA_NODE_ID: 1
-      # One process serves clients as a broker and manages metadata as a controller.
+      # Combined broker + controller for a single local node.
       KAFKA_PROCESS_ROLES: broker,controller
-      # Three listeners, each with one job:
-      #   PLAINTEXT      :29092 -> other containers on freshcart_network (`kafka:29092`)
-      #   PLAINTEXT_HOST :9092  -> NestJS apps running on the host (`localhost:9092`)
-      #   CONTROLLER     :29093 -> KRaft controller quorum traffic, never published
+      # Internal 29092 (containers), host 9092 (host apps), controller 29093 (unpublished).
       KAFKA_LISTENERS: CONTROLLER://:29093,PLAINTEXT://:29092,PLAINTEXT_HOST://:9092
-      # Separate internal and external listeners because an advertised address must
-      # be resolvable by the client that receives it: containers resolve the Compose
-      # service name `kafka:29092`, while host processes can only reach `localhost:9092`.
-      # One shared advertised address would break reconnects for one of the two.
+      # Advertised addresses must match how each client reaches the broker.
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
-      # Stable KRaft cluster ID: the broker's metadata log on the volume is tied to
-      # this ID. A new random ID on each start would make Kafka refuse to reopen it.
+      # Must stay stable: KRaft metadata on the volume is tied to this ID.
       CLUSTER_ID: PQhiRj2dR5er1wlXrU3E0Q
-      # Single-broker replication: topics Kafka creates for itself (consumer offsets,
-      # transactions, share-group coordinator) default to replication factor 3,
-      # which can never be satisfied here. Setting them to 1 keeps the cluster usable.
+      # Internal topics must use RF 1 on a single broker.
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      # Topics are provisioned deliberately when a service is implemented, with its
-      # planned partitions and retention. Auto-creation would turn a typo in a topic
-      # name into a silent topic that no consumer reads and nobody notices.
+      # Topics are created explicitly; typos must not silently create topics.
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-      # Keep the event log and KRaft metadata on the mounted volume rather than a
-      # temporary path inside the container.
+      # Store the event log and metadata on the mounted volume.
       KAFKA_LOG_DIRS: /var/lib/kafka/data
     ports:
-      # Only the host-facing listener is published, and only on loopback, because
-      # host-run apps need it. The internal and controller listeners stay private.
+      # Publish the host listener on loopback only.
       - "127.0.0.1:9092:9092"
     volumes:
-      # Persistent storage for the event log: topics, messages, consumer offsets and
-      # KRaft metadata survive broker restarts and container recreation, so events
-      # remain available for replay after a crash.
+      # Event log survives restarts for replay.
       - kafka_data:/var/lib/kafka/data
     networks:
       - freshcart
     healthcheck:
-      # kafka-broker-api-versions.sh needs a live broker to answer, so the check
-      # passes only once Kafka accepts client requests on the host listener (also
-      # reachable inside the container). Future services can wait for `healthy`.
+      # Passes once Kafka answers broker API requests.
       test:
         [
           "CMD-SHELL",
@@ -213,114 +131,66 @@ services:
     restart: unless-stopped
 
   kafka-ui:
-    # Kafbat UI gives FreshCart a visual window into the Kafka event log. Without
-    # it, inspecting asynchronous microservice communication means remembering
-    # long kafka-topics/kafka-console-consumer CLI commands. With it we can see
-    # which topics exist, what messages flow between Order, Inventory, Payment and
-    # Notification, and whether a consumer is keeping up or falling behind on lag.
-    #
-    # Pinned and multi-architecture: the v1.5.1 image index includes linux/arm64.
+    # Read-only dashboard for topics, messages, and consumer lag.
+    # Pinned, multi-arch image (linux/arm64).
     image: ghcr.io/kafbat/kafka-ui:v1.5.1
     container_name: freshcart-kafka-ui
     environment:
-      # Local timezone for dashboard/API timestamps.
       TZ: ${TZ:-Asia/Dubai}
-      # Cluster name shown in the dashboard and used in its API paths.
+      # Cluster name shown in the dashboard and its API paths.
       KAFKA_CLUSTERS_0_NAME: freshcart-local
-      # Connect through the internal Docker listener (`kafka:29092`) rather than
-      # the host listener: the UI container lives on freshcart_network where the
-      # Compose DNS name `kafka` resolves and the advertised internal address
-      # works. `localhost:9092` would point back at the UI container itself.
+      # Internal listener; containers resolve kafka:29092.
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
-      # Read-only mode rejects mutating API calls (creating or deleting topics,
-      # publishing messages, resetting offsets), so browsing events cannot change
-      # FreshCart data by accident.
+      # Block mutating API calls so browsing cannot change data.
       KAFKA_CLUSTERS_0_READONLY: "true"
-      # Dynamic cluster configuration lets clusters be added or changed in the UI
-      # at runtime. Disabled so docker-compose.yml stays the single source of truth.
+      # Compose is the source of truth for cluster config.
       DYNAMIC_CONFIG_ENABLED: "false"
     ports:
-      # The dashboard has no login (auth is disabled) and only suits local use, so
-      # it is bound to loopback and never exposed to the network.
+      # No auth in this local setup; loopback only.
       - "127.0.0.1:8080:8080"
     networks:
       - freshcart
     depends_on:
       kafka:
-        # Wait for the broker's health check instead of just container start, so
-        # the UI does not boot against a Kafka that is still initializing.
+        # Start only after Kafka reports healthy.
         condition: service_healthy
     restart: unless-stopped
 
   keycloak:
-    # FreshCart uses Keycloak as the single, centralized identity provider so no
-    # microservice or frontend implements password storage, login, token issuance
-    # or session management. Keycloak owns authentication; the User Service owns
-    # only grocery profile data (addresses, preferences) keyed by Keycloak's
-    # subject id and never sees credentials or tokens in its database.
-    #
-    # Dedicated database: Keycloak stores its own schema (realms, clients, roles,
-    # sessions) in its own `keycloak_db` database and `keycloak` role, never in a
-    # business service's database. Sharing a database would couple Keycloak's
-    # migrations to unrelated services and let either side break the other.
-    #
-    # Roles are separated: the `customer` realm role is for shopping features and
-    # the `admin` realm role is for the admin app. Keeping them distinct means a
-    # normal customer can never reach admin APIs by accident, and admin access is
-    # granted only deliberately. New customers are not given `admin`.
-    #
-    # Clients use Authorization Code Flow with PKCE (S256) because both frontends
-    # are public browser apps that cannot keep a client secret. PKCE binds the
-    # authorization code to the app that started the flow, so a stolen code cannot
-    # be redeemed elsewhere. Implicit flow is disabled (it leaks tokens in URLs)
-    # and direct access grants are disabled (apps must never handle passwords).
-    #
-    # Development mode (`start-dev`) is for local development only: it speaks plain
-    # HTTP, relaxes hostname/TLS checks and skips production startup optimizations.
-    # It must never be used in production, where `start` runs with HTTPS, explicit
-    # hostname, and secrets from a real secret store.
-    #
-    # Pinned and multi-architecture, including linux/arm64 for Apple Silicon.
+    # Central identity provider: login, tokens, roles. DEV MODE ONLY — never use start-dev in production.
+    # PKCE S256 public clients; dedicated keycloak_db; separated customer/admin roles (see keycloak.md).
+    # Pinned, multi-arch image (linux/arm64).
     image: quay.io/keycloak/keycloak:26.8.4
     container_name: freshcart-keycloak
-    # --import-realm imports ./infrastructure/keycloak/freshcart-realm.json into
-    # the freshcart realm on first boot; it is skipped if the realm already exists.
+    # Imports the freshcart realm on first boot; skipped if it already exists.
     command: ["start-dev", "--import-realm"]
     environment:
-      # Local timezone for Keycloak logs and token/event timestamps.
       TZ: ${TZ:-Asia/Dubai}
-      # Bootstrap administrator, applied only when the Keycloak database is first
-      # initialized. Values come from the untracked root .env (see .env.example).
+      # Bootstrap admin applies only on first DB init; from untracked root .env (see .env.example).
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
-      # Connect to the dedicated database on the existing PostgreSQL container via
-      # the internal Docker network, never through the published host port.
+      # Dedicated database over the internal network (never the published host port).
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
       KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
-      # Health endpoints (/health/ready, /health/live) live on the management
-      # interface on port 9000 and are only exposed when health is enabled.
+      # Health endpoints are served on the management port 9000.
       KC_HEALTH_ENABLED: "true"
       KC_HTTP_PORT: "8080"
     ports:
-      # Published on host port 8081 because 8080 belongs to Kafka UI. Bound to
-      # localhost so the identity provider is not reachable from the network.
+      # Host 8081 because 8080 is Kafka UI; loopback only.
       - "127.0.0.1:8081:8080"
     volumes:
-      # Read-only realm definition: no users, passwords, private keys or client
-      # secrets are stored in it.
+      # Read-only realm definition; contains no users, passwords, or secrets.
       - ./infrastructure/keycloak/freshcart-realm.json:/opt/keycloak/data/import/freshcart-realm.json:ro
     networks:
       - freshcart
     depends_on:
       postgres:
-        # Keycloak cannot start before PostgreSQL is ready to accept connections.
+        # Wait for PostgreSQL to be ready.
         condition: service_healthy
     healthcheck:
-      # The Keycloak image has no curl or wget, so probe the management health
-      # endpoint with bash's /dev/tcp. /health/ready returns 200 only when Keycloak
-      # is fully started and ready to serve requests.
+      # No curl/wget in image: probe /health/ready on port 9000 via bash /dev/tcp.
       test:
         [
           "CMD",
@@ -335,62 +205,37 @@ services:
     restart: unless-stopped
 
   kong:
-    # FreshCart needs one stable entry point in front of its independent frontends
-    # and microservices. Without a gateway, every client would have to know each
-    # service's host and port, and CORS, rate limiting and (later) token validation
-    # would be reimplemented in every app. Kong handles those cross-cutting concerns
-    # once at the edge.
-    #
-    # DB-less mode (`KONG_DATABASE=off`): Kong loads its entire configuration from
-    # the mounted declarative YAML instead of a database. The local stack stays
-    # smaller (no Kong Postgres database), startup is deterministic, and the config
-    # is reviewed and version-controlled in Git. The trade-off: entities cannot be
-    # changed incrementally through the Admin API; any edit means updating the YAML
-    # and reloading the whole configuration (see docs/technologies/kong.md).
-    #
-    # Admin API: it can add, change or delete routes and plugins, so it must never
-    # be publicly reachable. It is bound to localhost only, separate from the proxy
-    # listener, and must not be exposed through any frontend or ingress.
-    #
-    # Authorization boundary: Kong can enforce coarse rules (rate limits, CORS, and
-    # later "is this a valid Keycloak token with role X?"), but it does not know
-    # business relationships such as "does this order belong to this customer?".
-    # Passing a Kong route never replaces the owning service's own authorization.
-    #
-    # API versioning: planned routes use the /api/v1/ prefix (see kong.yml), so a
-    # future breaking API can live under /api/v2/ without breaking older clients.
-    #
-    # Pinned and multi-architecture, including linux/arm64 for Apple Silicon.
+    # Single API entry point: CORS, rate limiting, and future JWT validation. Routing is not authorization.
+    # DB-less: loads infrastructure/kong/kong.yml (version-controlled) instead of a database.
+    # ADMIN API IS LOCALHOST-ONLY — it can rewrite routes and must never be public.
+    # Pinned open-source image (linux/arm64).
     image: kong:3.9.5
     container_name: freshcart-kong
     environment:
       KONG_DATABASE: "off"
       KONG_DECLARATIVE_CONFIG: /kong/declarative/kong.yml
-      # Internal listener addresses; both are published to localhost only below.
+      # Internal listeners; published to loopback only below.
       KONG_PROXY_LISTEN: 0.0.0.0:8000
       KONG_ADMIN_LISTEN: 0.0.0.0:8001
-      # Local development logging: write access and error logs to the container's
-      # stdout/stderr so `docker compose logs kong` shows traffic, with `info` level.
+      # Local dev logging to container stdout/stderr.
       KONG_PROXY_ACCESS_LOG: /dev/stdout
       KONG_ADMIN_ACCESS_LOG: /dev/stdout
       KONG_PROXY_ERROR_LOG: /dev/stderr
       KONG_ADMIN_ERROR_LOG: /dev/stderr
       KONG_LOG_LEVEL: info
     ports:
-      # Proxy listener: the single entry point for FreshCart API traffic.
+      # Proxy: API entry point.
       - "127.0.0.1:8000:8000"
-      # Admin API: management and inspection, localhost only and never exposed publicly.
+      # Admin API: localhost only, never expose publicly.
       - "127.0.0.1:8001:8001"
     volumes:
-      # Read-only declarative configuration; Kong only reads this file.
+      # Read-only declarative config.
       - ./infrastructure/kong/kong.yml:/kong/declarative/kong.yml:ro
-      # Kong's Ubuntu image ships without tzdata, so TZ=Asia/Dubai is ignored there;
-      # mounting the host timezone file keeps its logs on local time instead of UTC.
+      # Kong's image lacks tzdata, so TZ is ignored; use the host timezone file instead.
       - /etc/localtime:/etc/localtime:ro
     networks:
       - freshcart
     healthcheck:
-      # `kong health` is Kong's supported CLI check of the node's running services.
       test: ["CMD", "kong", "health"]
       interval: 10s
       timeout: 10s
@@ -400,21 +245,17 @@ services:
 
 volumes:
   postgres_data:
-    # Stable, explicit name so the volume is easy to inspect and is not tied to the
-    # directory name. Remove it only with an explicit `docker compose down -v`.
+    # Explicit name; remove only with an explicit `docker compose down -v`.
     name: freshcart_postgres_data
 
   redis_data:
-    # Explicit name so AOF data is easy to inspect and survives container lifecycle.
     name: freshcart_redis_data
 
   kafka_data:
-    # Explicit name so the Kafka event log volume is easy to inspect by name.
     name: freshcart_kafka_data
 
 networks:
   freshcart:
-    # Dedicated bridge network shared by FreshCart containers. Services reach
-    # PostgreSQL as `postgres:5432` on this network without publishing extra ports.
+    # Shared bridge network; containers reach services by name (e.g. postgres:5432).
     name: freshcart_network
     driver: bridge

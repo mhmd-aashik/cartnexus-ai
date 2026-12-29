@@ -1,12 +1,4 @@
-// TypeScript-based environment validation for the User Service.
-//
-// Invalid configuration must stop the process during startup instead of letting
-// the app run with a bad port or unknown environment. Without this check a bad
-// PORT would only surface later as an opaque listen error, and a typo in NODE_ENV
-// would silently select the wrong behaviour.
-//
-// The function is pure: it takes a raw env object and returns a normalized, typed
-// result, so it can be reused by ConfigModule's `validate` hook and by app.config.ts.
+// Validates and normalizes env at startup; invalid values abort the process before it listens.
 
 export const NODE_ENV_VALUES = ['development', 'production', 'test'] as const;
 export type NodeEnv = (typeof NODE_ENV_VALUES)[number];
@@ -21,8 +13,6 @@ const DEFAULT_NODE_ENV: NodeEnv = 'development';
 const DEFAULT_PORT = 4001;
 const DEFAULT_SERVICE_NAME = 'user-service';
 
-// Render any raw value safely in error messages without relying on the default
-// Object-to-string conversion.
 function formatValue(value: unknown): string {
   return typeof value === 'string' ||
     typeof value === 'number' ||
@@ -60,8 +50,7 @@ function parsePort(value: unknown): number {
         ? value.trim()
         : '';
 
-  // Only plain digits are accepted so values like "4001abc", "12.5" or "-1"
-  // are rejected rather than silently coerced by Number().
+  // Digits only: reject "4001abc", "12.5", "-1".
   if (!/^\d+$/.test(text)) {
     throw new Error(
       `Invalid PORT "${formatValue(value)}". Expected an integer between 1 and 65535.`,

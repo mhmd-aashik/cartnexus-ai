@@ -1,13 +1,5 @@
 #!/bin/sh
-# Idempotently provisions the dedicated Keycloak database (`keycloak_db`) and its
-# login role (`keycloak`) inside the FreshCart PostgreSQL container.
-#
-# Safe to re-run at any time: it only creates what is missing, syncs the role
-# password to .env, and never deletes or resets existing PostgreSQL data.
-#
-# Usage (from the repository root):
-#   ./scripts/provision-keycloak-db.sh
-#
+# Idempotently provisions keycloak_db and the `keycloak` role; never drops or resets data.
 # Requires KEYCLOAK_DB_USER and KEYCLOAK_DB_PASSWORD in the untracked root .env.
 set -eu
 
@@ -21,9 +13,7 @@ fi
 : "${KEYCLOAK_DB_USER:?Set KEYCLOAK_DB_USER in .env}"
 : "${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}"
 
-# psql runs inside the postgres container with the superuser already configured
-# there. The provisioning variables are passed as environment variables so they
-# do not appear in the host shell history or psql command line.
+# Credentials are passed as container env vars to stay out of host shell history.
 docker compose exec -T \
   -e KEYCLOAK_PROVISION_USER="$KEYCLOAK_DB_USER" \
   -e KEYCLOAK_PROVISION_PASSWORD="$KEYCLOAK_DB_PASSWORD" \

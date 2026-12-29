@@ -1,50 +1,13 @@
-# FreshCart API Gateway — Kong Gateway declarative configuration (DB-less mode).
-#
-# Why FreshCart needs a gateway: the two Next.js apps and eight independent NestJS
-# services should not know about each other's hosts and ports. All client traffic
-# enters through Kong on a single address, and cross-cutting concerns (CORS, rate
-# limiting, and later Keycloak token validation) are handled once at the edge
-# instead of being reimplemented in every service and frontend.
-#
-# Why this file is version-controlled: in DB-less mode this YAML is the gateway's
-# complete state. Storing it in Git means routing and policy changes can be reviewed
-# like code, rolled back, and reproduced on another machine — unlike changes typed
-# into a running Admin API and hidden in a database.
-#
-# Why gateway routing does not replace service-level authorization: Kong can prove
-# that a caller is authenticated and reject requests before they reach a service,
-# but only the owning service knows whether this specific user may act on this
-# specific record (for example, whether an order belongs to the caller). A request
-# passing through a route is never permission to perform the action; every
-# microservice must still enforce its own authorization rules.
-#
-# API versioning: all planned routes live under the /api/v1/ prefix so a future
-# incompatible API can be published as /api/v2/ while existing clients keep working
-# against /api/v1/.
-#
-# Planned routes (intentionally none are configured yet — every microservice must
-# exist and be reachable before a route pointing at it is added; instructions are
-# in docs/technologies/kong.md):
-#   /api/v1/users          -> user-service:4001
-#   /api/v1/catalogue      -> catalogue-service:4002
-#   /api/v1/cart           -> cart-service:4003
-#   /api/v1/inventory      -> inventory-service:4004
-#   /api/v1/orders         -> order-service:4005
-#   /api/v1/payments       -> payment-service:4006
-#   /api/v1/notifications  -> notification-service:4007
-#   /api/v1/ai             -> ai-service:4008
+# DB-less Kong config. Routing is not authorization; routes use /api/v1/ (see docs/technologies/kong.md).
+# No routes until upstreams exist; planned services use ports 4001-4008.
 
 _format_version: "3.0"
 
-# No services or routes yet: FreshCart must not route to nonexistent upstreams.
 services: []
 routes: []
 
 plugins:
-  # CORS for the two planned frontends. Origins are listed explicitly rather than
-  # using `*` so arbitrary websites cannot make credentialed browser requests to
-  # FreshCart APIs. These origins must stay in sync with the Keycloak client
-  # redirect settings and be reviewed when frontend authentication is implemented.
+  # Explicit localhost frontend origins only (no wildcard); keep in sync with Keycloak clients.
   - name: cors
     config:
       origins:
@@ -65,13 +28,7 @@ plugins:
       max_age: 3600
       preflight_continue: false
 
-  # Rate limiting protects backend services from accidental floods, runaway client
-  # loops, and abusive callers. It uses the open-source rate-limiting plugin with
-  # the in-memory `local` policy because FreshCart runs a single Kong node.
-  # The limit is declarative: change `minute` here (the only place it lives) and
-  # restart Kong to apply. 300 requests per minute per client IP is a generous local
-  # development default; a shared browser IP (127.0.0.1) means all local traffic
-  # counts together.
+  # Open-source limiter: 300 req/min per IP, in-memory (single node); change `minute` and restart Kong.
   - name: rate-limiting
     config:
       minute: 300

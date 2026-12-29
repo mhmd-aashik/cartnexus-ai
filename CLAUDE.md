@@ -57,6 +57,16 @@ developer before proceeding.
 - Never claim an unverified integration is working. Only report what has been verified
   manually.
 
+### Commenting Standard
+
+- Keep comments short: one line wherever possible.
+- Keep meaningful architectural and business explanations.
+- Remove redundant, obvious, and generic tutorial-style comments.
+- Preserve important security warnings in comments.
+- Keep detailed explanations in the Markdown documentation, not in code comments.
+- Apply the same rules to TypeScript, YAML, Docker Compose, scripts, and all
+  configuration files.
+
 ## Dependencies
 
 - Install packages only when required by the current implementation.
