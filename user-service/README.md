@@ -27,10 +27,13 @@ This directory is a completely standalone NestJS application:
 ```
 user-service/
 ├── src/
+│   ├── config/
+│   │   ├── app.config.ts          # typed 'app' config (registerAs)
+│   │   └── env.validation.ts      # NODE_ENV / PORT / SERVICE_NAME validation
 │   ├── health/
 │   │   ├── health.controller.ts   # GET /health (outside prefix/versioning)
 │   │   └── health.module.ts
-│   ├── app.module.ts
+│   ├── app.module.ts              # ConfigModule.forRoot (global, cached, validated)
 │   └── main.ts                    # bootstrap: prefix, versioning, shutdown hooks
 ├── .env.example
 ├── .gitignore
@@ -45,6 +48,7 @@ user-service/
 | Package | Purpose |
 |---|---|
 | `@nestjs/common` | Nest decorators and core APIs (`Module`, `Controller`, versioning, lifecycle). |
+| `@nestjs/config` | Centralized, validated and cached environment configuration (`ConfigModule`, `ConfigService`). |
 | `@nestjs/core` | Application bootstrap (`NestFactory`) and runtime. |
 | `@nestjs/platform-express` | Express HTTP adapter used by Nest. |
 | `reflect-metadata` | Required by Nest's decorator metadata / dependency injection. |
@@ -76,10 +80,22 @@ present), so Nest dependency injection works on the Bun runtime.
 
 ## Configuration
 
-- `PORT` environment variable sets the HTTP port; default is `4001`.
+Configuration is centralized through `@nestjs/config` (`ConfigModule.forRoot` is
+global and cached) and validated at startup by TypeScript code — no validation
+libraries. Application code reads it through typed `ConfigService`, not `process.env`.
+
+| Variable | Default | Validation |
+|---|---|---|
+| `NODE_ENV` | `development` | must be `development`, `production`, or `test` |
+| `PORT` | `4001` | integer `1`–`65535` |
+| `SERVICE_NAME` | `user-service` | non-empty string; returned by `GET /health` |
+
+- Invalid values throw during bootstrap and the process exits non-zero before
+  listening.
 - Copy `.env.example` to `.env` for local overrides. `.env` files are excluded from
   Git by both the root and the service `.gitignore`; `.env.example` is the template.
 - TypeScript strict mode is enabled in `tsconfig.json` (`"strict": true`).
+- See `docs/technologies/nestjs-config.md` for the full configuration architecture.
 
 ## API conventions
 
@@ -121,6 +137,11 @@ bun run start:prod
 curl -s http://localhost:4001/health
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4001/api/v1/health   # 404
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4001/                 # 404
+
+# Invalid configuration must fail startup (exit code 1)
+PORT=abc bun run start:prod; echo "exit=$?"           # Invalid PORT ...
+NODE_ENV=staging bun run start:prod; echo "exit=$?"   # Invalid NODE_ENV ...
 ```
 
-See `docs/architecture/user-service.md` for the architecture notes.
+See `docs/architecture/user-service.md` and `docs/technologies/nestjs-config.md`
+for the architecture and configuration notes.

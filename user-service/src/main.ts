@@ -1,6 +1,8 @@
 import { RequestMethod, VersioningType } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import type { AppConfig } from './config/app.config.js';
 
 // The User Service is a completely independent NestJS application: it has its own
 // package.json, lockfile, TypeScript config and build output, and it never imports
@@ -13,10 +15,14 @@ import { AppModule } from './app.module.js';
 // profile data (addresses, preferences) keyed by the Keycloak subject id and must
 // never store passwords or issue tokens itself.
 
-const DEFAULT_PORT = 4001;
-
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+
+  // Port comes from validated configuration (PORT env, default 4001), not from a
+  // direct process.env read here, so the same validation covers startup and the
+  // rest of the app.
+  const configService = app.get(ConfigService<{ app: AppConfig }, true>);
+  const { port } = configService.get('app', { infer: true });
 
   // Every business endpoint is served under /api. Versioning lives in the URI
   // (/api/v1/...) so a future breaking change can be published as /api/v2/ while
@@ -37,7 +43,7 @@ async function bootstrap(): Promise<void> {
   // cleanly before the process exits.
   app.enableShutdownHooks();
 
-  await app.listen(process.env.PORT ?? DEFAULT_PORT);
+  await app.listen(port);
 }
 
 await bootstrap();

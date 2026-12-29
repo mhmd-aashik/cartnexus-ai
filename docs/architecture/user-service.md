@@ -1,7 +1,8 @@
 # User Service Architecture
 
-> **Status:** initialized and verified as a standalone NestJS application with one
-> infrastructure health endpoint. No business features are implemented.
+> **Status:** initialized and verified as a standalone NestJS application with
+> validated, centralized configuration (`@nestjs/config`) and one infrastructure
+> health endpoint. No business features are implemented.
 
 ## Responsibilities
 
@@ -28,18 +29,21 @@ stores passwords, issues tokens, or manages roles.
 
 | File | Role |
 |---|---|
-| `src/main.ts` | Bootstrap: Express app via `NestFactory`, global prefix `api`, URI versioning default `1`, graceful shutdown hooks, `PORT` (default `4001`). |
-| `src/app.module.ts` | Root module; currently imports only `HealthModule`. |
+| `src/main.ts` | Bootstrap: Express app via `NestFactory`, port from typed `ConfigService`, global prefix `api`, URI versioning default `1`, graceful shutdown hooks. |
+| `src/app.module.ts` | Root module; `ConfigModule.forRoot` (global, cached, validated, `app` config loaded) and `HealthModule`. |
+| `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`; throws on invalid values. |
+| `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`). |
 | `src/health/health.module.ts` | Groups the infrastructure health endpoint. |
-| `src/health/health.controller.ts` | `GET /health`, version-neutral and excluded from the global prefix. |
+| `src/health/health.controller.ts` | `GET /health`, version-neutral and excluded from the global prefix; reads `serviceName` from typed config. |
 | `tsconfig.json` | Strict TypeScript (`strict: true`), decorators + metadata enabled, ESM (`nodenext`). |
-| `.env.example` | Template for `PORT`; copy to `.env` locally (ignored by Git). |
+| `.env.example` | Template for `NODE_ENV`, `PORT`, `SERVICE_NAME`; copy to `.env` locally (ignored by Git). |
 
 ## Current dependencies and their purpose
 
 | Dependency | Type | Purpose |
 |---|---|---|
 | `@nestjs/common` | runtime | Nest decorators, controller/module infrastructure, versioning API. |
+| `@nestjs/config` | runtime | Centralized, validated, cached configuration via `ConfigModule`/`ConfigService`. |
 | `@nestjs/core` | runtime | `NestFactory`, application context and lifecycle. |
 | `@nestjs/platform-express` | runtime | Express adapter for HTTP. |
 | `reflect-metadata` | runtime | Decorator metadata required by Nest's DI. |
@@ -118,14 +122,17 @@ cut off mid-request.
 - Standalone NestJS 12 application (ESM, Express adapter) initialized with Bun and
   no nested Git repository.
 - Strict TypeScript configuration; sample controller/service and test setup removed.
-- `PORT` env with default `4001`.
+- Global `ConfigModule` (`@nestjs/config`) with caching and TypeScript validation of
+  `NODE_ENV`, `PORT` (default `4001`), and `SERVICE_NAME` (default `user-service`);
+  invalid values fail startup. Typed `app` config consumed via `ConfigService`.
 - Global prefix `api` and URI versioning default `1`.
 - Dedicated `HealthModule`/`HealthController` serving `GET /health`, excluded from
   prefix and versioning.
 - Graceful shutdown hooks.
 - `.env.example`, service `.gitignore`, `README.md`, and these architecture notes.
 - Verified: `bun install`, `bun run build`, `bun run start:prod` on Bun, `GET /health`
-  response, `PORT` override, decorator metadata under Bun, lint and format check.
+  response, `PORT` override, invalid `PORT`/`NODE_ENV` startup failures, decorator
+  metadata under Bun, lint and format check.
 
 **Not implemented**
 
@@ -157,7 +164,13 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4001/                 
 PORT=4100 bun run start
 curl -s http://localhost:4100/health
 
+# Invalid configuration fails startup (exit code 1)
+PORT=abc bun run start:prod; echo "exit=$?"
+NODE_ENV=staging bun run start:prod; echo "exit=$?"
+
 # Confirm no test tooling or test files
 grep -Ei 'jest|vitest|playwright|supertest' package.json || echo "no test dependencies"
 find src -name '*spec*' -o -name '*.test.*'
 ```
+
+See `docs/technologies/nestjs-config.md` for configuration architecture details.

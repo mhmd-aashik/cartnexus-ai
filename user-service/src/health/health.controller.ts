@@ -1,4 +1,6 @@
 import { Controller, Get, VERSION_NEUTRAL } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { AppConfig } from '../config/app.config.js';
 
 export interface HealthResponse {
   status: 'ok';
@@ -12,11 +14,17 @@ export interface HealthResponse {
 // route stays stable across API versions.
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
+  constructor(
+    private readonly configService: ConfigService<{ app: AppConfig }, true>,
+  ) {}
+
   @Get()
   check(): HealthResponse {
+    const { serviceName } = this.configService.get('app', { infer: true });
+
     return {
       status: 'ok',
-      service: 'user-service',
+      service: serviceName,
       timestamp: new Date().toISOString(),
     };
   }
