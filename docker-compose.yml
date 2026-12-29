@@ -25,11 +25,11 @@ services:
     # Pinned to a specific patch release so upgrades are deliberate. PostgreSQL 18
     # publishes multi-architecture images, including linux/arm64 for Apple Silicon.
     image: postgres:18.7
-    # Project-scoped name: the other FreshCart checkout on this machine
-    # (ai-engineering/freshcart-ai) already owns a container called
-    # `freshcart-postgres` with its own `freshcart` user/database. A distinct name
-    # lets both checkouts coexist without one silently using the other's data.
-    container_name: freshcart-system-design-postgres
+    # Only container_name changes here: the Compose service stays `postgres` so
+    # containers on freshcart_network keep resolving the database as postgres:5432
+    # (Keycloak's KC_DB_URL depends on it). The container follows the freshcart-*
+    # naming convention used by the other containers.
+    container_name: freshcart-postgres
     environment:
       # Local timezone for server logs and SQL timestamps.
       TZ: ${TZ:-Asia/Dubai}
