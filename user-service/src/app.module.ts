@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import appConfig from './config/app.config.js';
 import { validateEnv } from './config/env.validation.js';
+import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 
 // Each service owns its config; ConfigModule validates and caches env vars and fails
@@ -18,6 +19,7 @@ import { HealthModule } from './health/health.module.js';
       // Typed `app` config namespace.
       load: [appConfig],
     }),
+    DatabaseModule,
     HealthModule,
   ],
 })

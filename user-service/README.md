@@ -29,12 +29,17 @@ user-service/
 ├── src/
 │   ├── config/
 │   │   ├── app.config.ts          # typed 'app' config (registerAs)
-│   │   └── env.validation.ts      # NODE_ENV / PORT / SERVICE_NAME validation
+│   │   └── env.validation.ts      # env validation (incl. DATABASE_URL)
+│   ├── database/
+│   │   ├── database.module.ts     # dedicated DatabaseModule
+│   │   ├── database.service.ts    # pg pool + Drizzle, connectivity check
+│   │   └── schema.ts              # Drizzle schema entry (no tables yet)
 │   ├── health/
 │   │   ├── health.controller.ts   # GET /health (outside prefix/versioning)
 │   │   └── health.module.ts
-│   ├── app.module.ts              # ConfigModule.forRoot (global, cached, validated)
+│   ├── app.module.ts              # ConfigModule.forRoot + DatabaseModule
 │   └── main.ts                    # bootstrap: prefix, versioning, shutdown hooks
+├── drizzle.config.ts              # Drizzle Kit config (migrations)
 ├── .env.example
 ├── .gitignore
 ├── nest-cli.json
@@ -51,6 +56,8 @@ user-service/
 | `@nestjs/config` | Centralized, validated and cached environment configuration (`ConfigModule`, `ConfigService`). |
 | `@nestjs/core` | Application bootstrap (`NestFactory`) and runtime. |
 | `@nestjs/platform-express` | Express HTTP adapter used by Nest. |
+| `drizzle-orm` | Type-safe PostgreSQL ORM/query builder; creates the Drizzle instance. |
+| `pg` | PostgreSQL driver whose pool Drizzle's node-postgres adapter uses. |
 | `reflect-metadata` | Required by Nest's decorator metadata / dependency injection. |
 | `rxjs` | Observable utilities used internally by Nest. |
 
@@ -89,6 +96,7 @@ libraries. Application code reads it through typed `ConfigService`, not `process
 | `NODE_ENV` | `development` | must be `development`, `production`, or `test` |
 | `PORT` | `4001` | integer `1`–`65535` |
 | `SERVICE_NAME` | `user-service` | non-empty string; returned by `GET /health` |
+| `DATABASE_URL` | required | `postgresql://` URL with host and database name (this service's `user_db` on `localhost:5433`) |
 
 - Invalid values throw during bootstrap and the process exits non-zero before
   listening.
@@ -117,9 +125,10 @@ Response:
 
 ## Planned integrations (not implemented)
 
-- **PostgreSQL + Drizzle ORM:** the service will own its own database with a
-  dedicated role, created when that work is scheduled. No database client or schema
-  exists yet.
+- **PostgreSQL + Drizzle ORM (connection implemented):** the service connects to its
+  own `user_db` database through `DatabaseModule`/`DatabaseService` using
+  `DATABASE_URL`; no tables or CRUD yet. See
+  `docs/technologies/user-service-postgresql.md`.
 - **Keycloak:** the service will verify Keycloak-issued JWTs and use the subject
   claim to key profiles. No auth code, guards, or Keycloak client exists yet.
 - **Kong:** a route such as `/api/v1/users` → `user-service:4001` will be added to

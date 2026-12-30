@@ -6,6 +6,7 @@ export interface AppConfig {
   nodeEnv: NodeEnv;
   port: number;
   serviceName: string;
+  databaseUrl: string;
 }
 
 export default registerAs('app', (): AppConfig => {
@@ -15,5 +16,6 @@ export default registerAs('app', (): AppConfig => {
     nodeEnv: env.NODE_ENV,
     port: env.PORT,
     serviceName: env.SERVICE_NAME,
+    databaseUrl: env.DATABASE_URL,
   };
 });

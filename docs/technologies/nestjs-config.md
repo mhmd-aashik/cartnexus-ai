@@ -79,8 +79,9 @@ flowchart TD
 | `NODE_ENV` | No | `development` | `development`, `production`, `test` |
 | `PORT` | No | `4001` | integer string `1`–`65535` |
 | `SERVICE_NAME` | No | `user-service` | non-empty string |
+| `DATABASE_URL` | Yes | — | `postgresql://` URL with host and database name (User Service `user_db` on `localhost:5433`) |
 
-No database, Kafka, Redis, or authentication variables are introduced yet.
+No Kafka, Redis, or authentication variables are introduced yet.
 
 ## Docker and Kubernetes readiness
 
@@ -115,7 +116,7 @@ PORT=70000 bun run start:prod; echo "exit=$?"
 
 - **Implemented:** global cached `ConfigModule`, TypeScript validator, typed `app`
   config namespace, `ConfigService` usage in bootstrap and health controller,
-  updated `.env.example` with `NODE_ENV`, `PORT`, `SERVICE_NAME`.
+  updated `.env.example` with `NODE_ENV`, `PORT`, `SERVICE_NAME`, and `DATABASE_URL`.
 - **Verified manually:** valid start returns `/health` HTTP 200 with
   `{"status":"ok","service":"user-service",...}`; `/api/v1/health` and `/` return
   404; `PORT=abc`, `PORT=70000`, `NODE_ENV=staging`, and empty `SERVICE_NAME` each

@@ -1,8 +1,9 @@
 # User Service Architecture
 
 > **Status:** initialized and verified as a standalone NestJS application with
-> validated, centralized configuration (`@nestjs/config`) and one infrastructure
-> health endpoint. No business features are implemented.
+> validated, centralized configuration (`@nestjs/config`), a Drizzle/pg connection
+> to its own `user_db` (provisioning pending), and one infrastructure health
+> endpoint. No business features are implemented.
 
 ## Responsibilities
 
@@ -31,8 +32,12 @@ stores passwords, issues tokens, or manages roles.
 |---|---|
 | `src/main.ts` | Bootstrap: Express app via `NestFactory`, port from typed `ConfigService`, global prefix `api`, URI versioning default `1`, graceful shutdown hooks. |
 | `src/app.module.ts` | Root module; `ConfigModule.forRoot` (global, cached, validated, `app` config loaded) and `HealthModule`. |
-| `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`; throws on invalid values. |
-| `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`). |
+| `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`, `DATABASE_URL`; throws on invalid values. |
+| `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`). |
+| `src/database/database.module.ts` | Dedicated `DatabaseModule` providing `DatabaseService`. |
+| `src/database/database.service.ts` | `pg` pool + Drizzle instance, startup connectivity check, pool shutdown. |
+| `src/database/schema.ts` | Drizzle schema entry (no tables yet). |
+| `drizzle.config.ts` | Drizzle Kit config (dialect, schema path, output dir, `DATABASE_URL`). |
 | `src/health/health.module.ts` | Groups the infrastructure health endpoint. |
 | `src/health/health.controller.ts` | `GET /health`, version-neutral and excluded from the global prefix; reads `serviceName` from typed config. |
 | `tsconfig.json` | Strict TypeScript (`strict: true`), decorators + metadata enabled, ESM (`nodenext`). |
@@ -46,6 +51,8 @@ stores passwords, issues tokens, or manages roles.
 | `@nestjs/config` | runtime | Centralized, validated, cached configuration via `ConfigModule`/`ConfigService`. |
 | `@nestjs/core` | runtime | `NestFactory`, application context and lifecycle. |
 | `@nestjs/platform-express` | runtime | Express adapter for HTTP. |
+| `drizzle-orm` | runtime | PostgreSQL ORM/query builder. |
+| `pg` | runtime | PostgreSQL driver used by Drizzle's node-postgres adapter. |
 | `reflect-metadata` | runtime | Decorator metadata required by Nest's DI. |
 | `rxjs` | runtime | Reactive utilities used by Nest internals. |
 | `@nestjs/cli` | dev | `nest build`, `nest start`, `--watch`. |
@@ -111,7 +118,7 @@ cut off mid-request.
 
 | Integration | Plan | Current state |
 |---|---|---|
-| PostgreSQL + Drizzle ORM | Own database and dedicated role for customer profiles; schema and migrations owned by this service. | Nothing configured; no client installed. |
+| PostgreSQL + Drizzle ORM | Own `user_db` database and dedicated role for customer profiles; schema and migrations owned by this service. | Connection implemented (`DatabaseModule`, `DATABASE_URL`); no tables yet. |
 | Keycloak | Verify Keycloak-issued JWTs on protected endpoints; key profiles by the `sub` claim; realm roles `customer`/`admin` enforced in the service where business rules require. | Nothing configured; no guards or clients installed. |
 | Kong | Route `/api/v1/users` (planned) through the gateway to this service's port 4001. | No route exists in `infrastructure/kong/kong.yml`. |
 
@@ -123,8 +130,12 @@ cut off mid-request.
   no nested Git repository.
 - Strict TypeScript configuration; sample controller/service and test setup removed.
 - Global `ConfigModule` (`@nestjs/config`) with caching and TypeScript validation of
-  `NODE_ENV`, `PORT` (default `4001`), and `SERVICE_NAME` (default `user-service`);
-  invalid values fail startup. Typed `app` config consumed via `ConfigService`.
+  `NODE_ENV`, `PORT` (default `4001`), `SERVICE_NAME` (default `user-service`), and
+  `DATABASE_URL`; invalid values fail startup. Typed `app` config consumed via
+  `ConfigService`.
+- Dedicated `DatabaseModule`/`DatabaseService` with `pg` pool and Drizzle instance;
+  startup pings `user_db` and aborts on failure; pool closes on shutdown;
+  `drizzle.config.ts` configured for future migrations.
 - Global prefix `api` and URI versioning default `1`.
 - Dedicated `HealthModule`/`HealthController` serving `GET /health`, excluded from
   prefix and versioning.
@@ -137,7 +148,7 @@ cut off mid-request.
 **Not implemented**
 
 - Customer profile, address or preference endpoints.
-- Authentication/JWT guards, database access, Drizzle schema, Kong route, Dockerfile.
+- Authentication/JWT guards, tables/schema, CRUD endpoints, migrations, Kong route, Dockerfile.
 - Any automated tests (none are to be created in this project).
 
 ## Manual verification

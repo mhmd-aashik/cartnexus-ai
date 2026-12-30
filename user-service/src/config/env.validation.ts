@@ -7,6 +7,7 @@ export interface EnvironmentVariables {
   NODE_ENV: NodeEnv;
   PORT: number;
   SERVICE_NAME: string;
+  DATABASE_URL: string;
 }
 
 const DEFAULT_NODE_ENV: NodeEnv = 'development';
@@ -80,6 +81,35 @@ function parseServiceName(value: unknown): string {
   return value.trim();
 }
 
+function parseDatabaseUrl(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error('Invalid DATABASE_URL. Expected a postgresql:// URL.');
+  }
+
+  const text = value.trim();
+  let url: URL;
+
+  try {
+    url = new URL(text);
+  } catch {
+    throw new Error(
+      'Invalid DATABASE_URL. Expected a valid postgresql:// URL.',
+    );
+  }
+
+  if (
+    (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') ||
+    url.hostname === '' ||
+    url.pathname.length <= 1
+  ) {
+    throw new Error(
+      'Invalid DATABASE_URL. Expected a postgresql:// URL with host and database name.',
+    );
+  }
+
+  return text;
+}
+
 export function validateEnv(
   raw: Record<string, unknown>,
 ): EnvironmentVariables {
@@ -87,5 +117,6 @@ export function validateEnv(
     NODE_ENV: parseNodeEnv(raw.NODE_ENV),
     PORT: parsePort(raw.PORT),
     SERVICE_NAME: parseServiceName(raw.SERVICE_NAME),
+    DATABASE_URL: parseDatabaseUrl(raw.DATABASE_URL),
   };
 }
