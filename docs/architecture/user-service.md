@@ -30,7 +30,9 @@ stores passwords, issues tokens, or manages roles.
 | File | Role |
 |---|---|
 | `src/main.ts` | Bootstrap: Express app via `NestFactory`, port from typed `ConfigService`, global prefix `api`, URI versioning default `1`, graceful shutdown hooks. |
-| `src/app.module.ts` | Root module; `ConfigModule.forRoot` (global, cached, validated, `app` config loaded) and `HealthModule`. |
+| `src/common/correlation-id/correlation-id.middleware.ts` | Global `x-correlation-id` middleware (before guards); sets response header and ALS store. |
+| `src/common/correlation-id/correlation-id.context.ts` | `AsyncLocalStorage` store + `getCorrelationId()` accessor. |
+| `src/app.module.ts` | Root module; `ConfigModule.forRoot`, feature modules, and global middleware registration. |
 | `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`, `DATABASE_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`. |
 | `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`, `keycloakIssuer`, `keycloakAudience`). |
 | `src/config/swagger.config.ts` | Development-only Swagger UI (`/docs`) and OpenAPI JSON (`/docs-json`) with Bearer auth scheme. |

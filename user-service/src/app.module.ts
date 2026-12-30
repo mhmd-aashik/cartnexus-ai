@@ -1,6 +1,11 @@
-import { Module } from '@nestjs/common';
+import {
+  type MiddlewareConsumer,
+  Module,
+  type NestModule,
+} from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module.js';
+import { CorrelationIdMiddleware } from './common/correlation-id/correlation-id.middleware.js';
 import appConfig from './config/app.config.js';
 import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -27,4 +32,9 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    // Runs before guards so auth/RBAC error responses also carry the correlation ID.
+    consumer.apply(CorrelationIdMiddleware).forRoutes('{*splat}');
+  }
+}

@@ -37,6 +37,10 @@ user-service/
 │   │   ├── authenticated-user.interface.ts
 │   │   ├── current-user.decorator.ts
 │   │   └── public.decorator.ts
+│   ├── common/
+│   │   └── correlation-id/
+│   │       ├── correlation-id.context.ts    # AsyncLocalStorage store + accessor
+│   │       └── correlation-id.middleware.ts # x-correlation-id handling
 │   ├── config/
 │   │   ├── app.config.ts          # typed 'app' config (registerAs)
 │   │   ├── env.validation.ts      # env validation (incl. DATABASE_URL)
