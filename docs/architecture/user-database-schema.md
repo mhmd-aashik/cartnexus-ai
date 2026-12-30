@@ -74,14 +74,30 @@ CREATE TABLE "users" (
 );
 ```
 
-The migration is intentionally **not executed** during this step. When it is time to
-apply it: provision `user_db`/`user_service` if not already done
-(`scripts/provision-user-db.sh`), then run `bunx drizzle-kit migrate` from
-`user-service/` with a valid `DATABASE_URL`.
+## Migration commands
+
+Run from the repository root, then `user-service/`:
+
+```bash
+# 1. Provision user_service role + user_db (idempotent, data-safe)
+./scripts/provision-user-db.sh
+
+# 2. Apply pending migrations (DATABASE_URL comes from user-service/.env)
+cd user-service
+bun run db:migrate
+
+# Apply again: no-op because Drizzle records applied migrations
+bun run db:migrate
+```
+
+`db:migrate` runs `drizzle-kit migrate`, which applies `drizzle/0000_init.sql` to
+`user_db` at `DATABASE_URL` (`localhost:5433/user_db`) and records it in Drizzle's
+migration history table, so re-running does not repeat the change.
 
 ## Current status
 
 - **Implemented:** `users` Drizzle schema with types, schema re-export, Drizzle Kit
-  discovery, initial migration SQL generated.
-- **Not applied:** no table exists in `user_db` yet; no CRUD endpoints or
-  authentication logic.
+  discovery, initial migration SQL generated, `db:migrate` script added.
+- **Not applied yet:** `user_db` and role `user_service` do not exist because
+  provisioning was blocked by auto mode, so `bun run db:migrate` has not run; no
+  `users` table, migration history entry, or CRUD endpoints exist yet.
