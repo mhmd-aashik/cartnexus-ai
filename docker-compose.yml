@@ -263,6 +263,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
       THROTTLE_TTL_SECONDS: ${THROTTLE_TTL_SECONDS:-60}
+      TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-false}
     ports:
       # Development host port bound to loopback only.
       - "127.0.0.1:4001:4001"

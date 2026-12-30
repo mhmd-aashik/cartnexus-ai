@@ -10,6 +10,7 @@ import {
 import type { AuthenticatedUser } from '../auth/authenticated-user.interface.js';
 import { Role } from '../auth/role.enum.js';
 import type { NewUser, User } from '../database/schema/users.schema.js';
+import { traceOperation } from '../telemetry/tracing.js';
 import {
   USER_REPOSITORY,
   type PaginatedUsers,
@@ -53,12 +54,14 @@ export class UsersService {
   ) {}
 
   async createProfile(input: NewUser): Promise<User> {
-    try {
-      return await this.userRepository.create(input);
-    } catch (error) {
-      this.throwIfUniqueViolation(error);
-      throw error;
-    }
+    return traceOperation('UsersService.createProfile', async () => {
+      try {
+        return await this.userRepository.create(input);
+      } catch (error) {
+        this.throwIfUniqueViolation(error);
+        throw error;
+      }
+    });
   }
 
   async getProfileById(id: string): Promise<User> {
@@ -70,9 +73,11 @@ export class UsersService {
   }
 
   async getProfileForUser(id: string, actor: AuthenticatedUser): Promise<User> {
-    const user = await this.getProfileById(id);
-    this.assertCanAccess(user, actor);
-    return user;
+    return traceOperation('UsersService.getProfileForUser', async () => {
+      const user = await this.getProfileById(id);
+      this.assertCanAccess(user, actor);
+      return user;
+    });
   }
 
   async getProfileByKeycloakId(keycloakId: string): Promise<User> {
@@ -88,24 +93,26 @@ export class UsersService {
   async getProfiles(
     pagination: Partial<PaginationParams> = {},
   ): Promise<PaginatedUsers> {
-    const page = pagination.page ?? DEFAULT_PAGE;
-    const pageSize = pagination.pageSize ?? DEFAULT_PAGE_SIZE;
+    return traceOperation('UsersService.getProfiles', async () => {
+      const page = pagination.page ?? DEFAULT_PAGE;
+      const pageSize = pagination.pageSize ?? DEFAULT_PAGE_SIZE;
 
-    if (!Number.isInteger(page) || page < 1) {
-      throw new BadRequestException('page must be a positive integer.');
-    }
+      if (!Number.isInteger(page) || page < 1) {
+        throw new BadRequestException('page must be a positive integer.');
+      }
 
-    if (
-      !Number.isInteger(pageSize) ||
-      pageSize < 1 ||
-      pageSize > MAX_PAGE_SIZE
-    ) {
-      throw new BadRequestException(
-        `pageSize must be an integer between 1 and ${MAX_PAGE_SIZE}.`,
-      );
-    }
+      if (
+        !Number.isInteger(pageSize) ||
+        pageSize < 1 ||
+        pageSize > MAX_PAGE_SIZE
+      ) {
+        throw new BadRequestException(
+          `pageSize must be an integer between 1 and ${MAX_PAGE_SIZE}.`,
+        );
+      }
 
-    return this.userRepository.findAll({ page, pageSize });
+      return this.userRepository.findAll({ page, pageSize });
+    });
   }
 
   async updateProfile(id: string, input: UpdateUserInput): Promise<User> {
@@ -137,18 +144,22 @@ export class UsersService {
     input: UpdateUserInput,
     actor: AuthenticatedUser,
   ): Promise<User> {
-    const user = await this.getProfileById(id);
-    this.assertCanAccess(user, actor);
-    return this.updateProfile(id, input);
+    return traceOperation('UsersService.updateProfileForUser', async () => {
+      const user = await this.getProfileById(id);
+      this.assertCanAccess(user, actor);
+      return this.updateProfile(id, input);
+    });
   }
 
   async deleteProfileForUser(
     id: string,
     actor: AuthenticatedUser,
   ): Promise<void> {
-    const user = await this.getProfileById(id);
-    this.assertCanAccess(user, actor);
-    await this.deleteProfile(id);
+    return traceOperation('UsersService.deleteProfileForUser', async () => {
+      const user = await this.getProfileById(id);
+      this.assertCanAccess(user, actor);
+      await this.deleteProfile(id);
+    });
   }
 
   // Admins may manage any profile; customers only their own (verified sub).

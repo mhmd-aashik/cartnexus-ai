@@ -11,6 +11,7 @@ import { validateEnv } from './config/env.validation.js';
 import { createLoggerParams } from './config/logger.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { TracingShutdownService } from './telemetry/tracing-shutdown.service.js';
 import { UsersModule } from './users/users.module.js';
 
 // Each service owns its config; ConfigModule validates and caches env vars and fails
@@ -56,6 +57,8 @@ import { UsersModule } from './users/users.module.js';
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     // Per-IP in-memory rate limiting (uses req.ip; never trusts X-Forwarded-For).
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // Flush OpenTelemetry spans when Nest shuts down gracefully.
+    TracingShutdownService,
   ],
 })
 export class AppModule {}

@@ -49,6 +49,7 @@ Added `user-service` service in `docker-compose.yml`:
 | `KEYCLOAK_AUDIENCE` | `user-service` |
 | `KEYCLOAK_JWKS_URL` | `http://keycloak:8080/realms/freshcart/protocol/openid-connect/certs` (internal network JWKS) |
 | `LOG_LEVEL` / `THROTTLE_LIMIT` / `THROTTLE_TTL_SECONDS` | `info` / `100` / `60` defaults, overridable via root `.env` |
+| `TELEMETRY_ENABLED` | `false` by default; `true` enables OpenTelemetry console spans (development only) |
 
 `USER_DB_USER` / `USER_DB_PASSWORD` placeholders were added to the root `.env` /
 `.env.example` and are required by Compose interpolation; the password must match

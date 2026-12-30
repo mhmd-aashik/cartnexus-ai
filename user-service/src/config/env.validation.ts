@@ -25,6 +25,7 @@ export interface EnvironmentVariables {
   LOG_LEVEL: LogLevel;
   THROTTLE_LIMIT: number;
   THROTTLE_TTL_SECONDS: number;
+  TELEMETRY_ENABLED: boolean;
 }
 
 const DEFAULT_NODE_ENV: NodeEnv = 'development';
@@ -33,6 +34,7 @@ const DEFAULT_SERVICE_NAME = 'user-service';
 const DEFAULT_LOG_LEVEL: LogLevel = 'info';
 const DEFAULT_THROTTLE_LIMIT = 100;
 const DEFAULT_THROTTLE_TTL_SECONDS = 60;
+const DEFAULT_TELEMETRY_ENABLED = false;
 
 function formatValue(value: unknown): string {
   return typeof value === 'string' ||
@@ -239,6 +241,28 @@ function parsePositiveInteger(
   return parsed;
 }
 
+function parseBoolean(
+  name: string,
+  value: unknown,
+  fallback: boolean,
+): boolean {
+  if (value === undefined) {
+    return fallback;
+  }
+
+  if (value === true || value === 'true') {
+    return true;
+  }
+
+  if (value === false || value === 'false') {
+    return false;
+  }
+
+  throw new Error(
+    `Invalid ${name} "${formatValue(value)}". Expected "true" or "false".`,
+  );
+}
+
 export function validateEnv(
   raw: Record<string, unknown>,
 ): EnvironmentVariables {
@@ -263,6 +287,11 @@ export function validateEnv(
       'THROTTLE_TTL_SECONDS',
       raw.THROTTLE_TTL_SECONDS,
       DEFAULT_THROTTLE_TTL_SECONDS,
+    ),
+    TELEMETRY_ENABLED: parseBoolean(
+      'TELEMETRY_ENABLED',
+      raw.TELEMETRY_ENABLED,
+      DEFAULT_TELEMETRY_ENABLED,
     ),
   };
 }

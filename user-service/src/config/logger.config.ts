@@ -1,4 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
+import { trace } from '@opentelemetry/api';
 import type { Params } from 'nestjs-pino';
 import { stdTimeFunctions } from 'pino';
 import type { Options } from 'pino-http';
@@ -66,7 +67,13 @@ export function createLoggerParams(
     // Single source for correlationId: the AsyncLocalStorage context (no duplicate keys).
     mixin: () => {
       const correlationId = getCorrelationId();
-      return correlationId ? { correlationId } : {};
+      const spanContext = trace.getActiveSpan()?.spanContext();
+      return {
+        ...(correlationId ? { correlationId } : {}),
+        ...(spanContext?.traceId
+          ? { traceId: spanContext.traceId, spanId: spanContext.spanId }
+          : {}),
+      };
     },
     redact: {
       paths: REDACT_PATHS,

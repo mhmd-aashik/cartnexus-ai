@@ -8,15 +8,23 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { CorrelationIdMiddleware } from './common/correlation-id/correlation-id.middleware.js';
 import type { AppConfig } from './config/app.config.js';
+import { validateEnv } from './config/env.validation.js';
 import {
   createHelmetOptions,
   REQUEST_BODY_LIMIT,
 } from './config/security.config.js';
 import { setupSwagger } from './config/swagger.config.js';
+import {
+  createHttpTracingMiddleware,
+  initializeTracing,
+} from './telemetry/tracing.js';
 
 // Independent NestJS service with its own build and lifecycle; Keycloak owns authentication.
 
 async function bootstrap(): Promise<void> {
+  // Start OpenTelemetry before Nest bootstrap so spans cover the whole request lifecycle.
+  initializeTracing(validateEnv(process.env).TELEMETRY_ENABLED);
+
   // Buffer startup logs until Pino replaces Nest's default logger.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
@@ -32,6 +40,9 @@ async function bootstrap(): Promise<void> {
   app.use((req: Request, res: Response, next: NextFunction) =>
     correlationMiddleware.use(req, res, next),
   );
+
+  // HTTP span wraps the rest of the request; no-op when telemetry is disabled.
+  app.use(createHttpTracingMiddleware());
 
   // Security headers (CSP relaxed in dev for Swagger) and small request body limit.
   app.use(helmet(createHelmetOptions(nodeEnv)));

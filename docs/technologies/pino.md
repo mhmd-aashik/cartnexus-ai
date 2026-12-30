@@ -49,6 +49,7 @@
 | `time` | ISO-8601 timestamp (`pino.stdTimeFunctions.isoTime`). |
 | `service` | `SERVICE_NAME` (default `user-service`) from `AppConfig`. |
 | `correlationId` | Request correlation ID (top-level) whenever in a request/HTTP log. |
+| `traceId`, `spanId` | Active OpenTelemetry span identifiers, included when `TELEMETRY_ENABLED=true` (see `opentelemetry.md`). |
 | `context` | Nest logger context for application logs (e.g. `UsersService`, `DatabaseService`). |
 | `req` | `{ id, method, path }` — `id` equals `correlationId`, `path` sanitized. |
 | `res` | `{ statusCode }`. |

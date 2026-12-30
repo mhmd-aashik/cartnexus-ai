@@ -13,6 +13,7 @@ export interface AppConfig {
   logLevel: LogLevel;
   throttleLimit: number;
   throttleTtlSeconds: number;
+  telemetryEnabled: boolean;
 }
 
 export default registerAs('app', (): AppConfig => {
@@ -32,5 +33,6 @@ export default registerAs('app', (): AppConfig => {
     logLevel: env.LOG_LEVEL,
     throttleLimit: env.THROTTLE_LIMIT,
     throttleTtlSeconds: env.THROTTLE_TTL_SECONDS,
+    telemetryEnabled: env.TELEMETRY_ENABLED,
   };
 });

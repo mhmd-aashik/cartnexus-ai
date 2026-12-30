@@ -37,6 +37,9 @@ user-service/
 │   │   ├── authenticated-user.interface.ts
 │   │   ├── current-user.decorator.ts
 │   │   └── public.decorator.ts
+│   ├── telemetry/
+│   │   ├── tracing.ts             # OTel SDK, HTTP span middleware, child span helper
+│   │   └── tracing-shutdown.service.ts
 │   ├── common/
 │   │   ├── correlation-id/
 │   │   │   ├── correlation-id.context.ts    # AsyncLocalStorage store + accessor
@@ -92,6 +95,7 @@ user-service/
 | `@nestjs/swagger` | Dev-only OpenAPI document generation and Swagger UI (`/docs`, `/docs-json`). |
 | `@nestjs/terminus` | Health check framework for `/health/live` and `/health/ready` probes. |
 | `@nestjs/throttler` | Global in-memory per-IP rate limiting (`ThrottlerModule`, `ThrottlerGuard`). |
+| `@opentelemetry/api`, `@opentelemetry/sdk-node`, `@opentelemetry/sdk-trace-node`, `@opentelemetry/resources` | Manual OpenTelemetry tracing, span context propagation and console span export. |
 | `class-transformer` | Converts plain request payloads/queries to typed DTO instances (explicit numeric conversion for pagination). |
 | `class-validator` | Declarative validation rules on DTO classes, enforced by the global `ValidationPipe`. |
 | `drizzle-orm` | Type-safe PostgreSQL ORM/query builder; creates the Drizzle instance. |
@@ -147,6 +151,7 @@ libraries. Application code reads it through typed `ConfigService`, not `process
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 | `THROTTLE_LIMIT` | `100` | positive integer (requests per window per IP) |
 | `THROTTLE_TTL_SECONDS` | `60` | positive integer (window length in seconds) |
+| `TELEMETRY_ENABLED` | `false` | `true` or `false`; enables OpenTelemetry spans via `ConsoleSpanExporter` (development) |
 
 - Invalid values throw during bootstrap and the process exits non-zero before
   listening.

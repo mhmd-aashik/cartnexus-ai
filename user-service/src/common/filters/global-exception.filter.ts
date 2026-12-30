@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { getCorrelationId } from '../correlation-id/correlation-id.context.js';
+import { recordSanitizedExceptionOnActiveSpan } from '../../telemetry/tracing.js';
 
 const GENERIC_INTERNAL_MESSAGE = 'Internal server error';
 
@@ -57,6 +58,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (isInternal) {
       // Sanitized root-cause summary server-side only; never SQL/params/PII.
+      recordSanitizedExceptionOnActiveSpan(exception);
       this.logger.error(
         `Unhandled exception on ${request.method} ${request.path}: ${this.summarizeException(exception)}`,
       );

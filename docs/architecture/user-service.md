@@ -30,6 +30,8 @@ stores passwords, issues tokens, or manages roles.
 | File | Role |
 |---|---|
 | `src/main.ts` | Bootstrap: Express app via `NestFactory`, port from typed `ConfigService`, global prefix `api`, URI versioning default `1`, graceful shutdown hooks. |
+| `src/telemetry/tracing.ts` | Manual OpenTelemetry tracing: SDK init, HTTP SERVER spans (W3C traceparent), `traceOperation` child spans, sanitized exception events. |
+| `src/telemetry/tracing-shutdown.service.ts` | Flushes OpenTelemetry on graceful shutdown. |
 | `src/common/correlation-id/correlation-id.middleware.ts` | Global `x-correlation-id` middleware (before guards); sets response header and ALS store. |
 | `src/common/correlation-id/correlation-id.context.ts` | `AsyncLocalStorage` store + `getCorrelationId()` accessor. |
 | `src/common/filters/global-exception.filter.ts` | Global `APP_FILTER`: standardized error JSON, generic 500 message, sanitized error log. |
