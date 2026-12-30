@@ -41,6 +41,7 @@ stores passwords, issues tokens, or manages roles.
 | `drizzle.config.ts` | Drizzle Kit config (dialect, schema path, output dir, `DATABASE_URL`). |
 | `src/users/user.repository.ts` | `UserRepository` interface, `USER_REPOSITORY` token, pagination/update types. |
 | `src/users/drizzle-user.repository.ts` | Drizzle implementation of the seven repository methods. |
+| `src/users/users.service.ts` | Profile business rules (conflicts, not-found, immutable fields, pagination limits). |
 | `src/users/users.module.ts` | Registers/exports the repository provider. |
 | `src/health/health.module.ts` | Groups the infrastructure health endpoint. |
 | `src/health/health.controller.ts` | `GET /health`, version-neutral and excluded from the global prefix; reads `serviceName` from typed config. |

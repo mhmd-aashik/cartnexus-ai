@@ -40,9 +40,10 @@ user-service/
 │   │   ├── health.controller.ts   # GET /health (outside prefix/versioning)
 │   │   └── health.module.ts
 │   ├── users/
-│   │   ├── users.module.ts        # registers USER_REPOSITORY
+│   │   ├── users.module.ts        # registers USER_REPOSITORY and UsersService
 │   │   ├── user.repository.ts     # interface, token, pagination/update types
-│   │   └── drizzle-user.repository.ts
+│   │   ├── drizzle-user.repository.ts
+│   │   └── users.service.ts       # profile business rules
 │   ├── app.module.ts              # ConfigModule.forRoot + DatabaseModule + UsersModule
 │   └── main.ts                    # bootstrap: prefix, versioning, shutdown hooks
 ├── drizzle/                       # generated SQL migrations (0000_init.sql)
