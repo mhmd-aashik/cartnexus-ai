@@ -3,11 +3,14 @@ import {
   Module,
   type NestModule,
 } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module.js';
 import { CorrelationIdMiddleware } from './common/correlation-id/correlation-id.middleware.js';
+import type { AppConfig } from './config/app.config.js';
 import appConfig from './config/app.config.js';
 import { validateEnv } from './config/env.validation.js';
+import { createLoggerParams } from './config/logger.config.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -25,6 +28,11 @@ import { UsersModule } from './users/users.module.js';
       validate: validateEnv,
       // Typed `app` config namespace.
       load: [appConfig],
+    }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService<{ app: AppConfig }, true>) =>
+        createLoggerParams(configService),
     }),
     AuthModule,
     DatabaseModule,

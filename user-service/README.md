@@ -44,6 +44,7 @@ user-service/
 │   ├── config/
 │   │   ├── app.config.ts          # typed 'app' config (registerAs)
 │   │   ├── env.validation.ts      # env validation (incl. DATABASE_URL)
+│   │   ├── logger.config.ts       # Pino config (level, redaction, correlation)
 │   │   └── swagger.config.ts      # dev-only Swagger at /docs, /docs-json
 │   ├── database/
 │   │   ├── database.module.ts     # dedicated DatabaseModule
@@ -89,7 +90,10 @@ user-service/
 | `class-validator` | Declarative validation rules on DTO classes, enforced by the global `ValidationPipe`. |
 | `drizzle-orm` | Type-safe PostgreSQL ORM/query builder; creates the Drizzle instance. |
 | `jose` | Verifies Keycloak RS256 JWTs against the cached remote JWKS. |
+| `nestjs-pino` | NestJS integration for Pino (LoggerModule, Nest logger replacement). |
 | `pg` | PostgreSQL driver whose pool Drizzle's node-postgres adapter uses. |
+| `pino` | Structured JSON logger (levels, redaction, mixin, ISO timestamps). |
+| `pino-http` | HTTP request logging (method, sanitized path, status, response time). |
 | `reflect-metadata` | Required by Nest's decorator metadata / dependency injection. |
 | `rxjs` | Observable utilities used internally by Nest. |
 
@@ -132,6 +136,7 @@ libraries. Application code reads it through typed `ConfigService`, not `process
 | `DATABASE_URL` | required | `postgresql://` URL with host and database name (this service's `user_db` on `localhost:5433`) |
 | `KEYCLOAK_ISSUER` | required | `http(s)` URL; expected token `iss` and base for JWKS (`http://localhost:8081/realms/freshcart`) |
 | `KEYCLOAK_AUDIENCE` | required | non-empty string; expected token `aud` (`user-service`) |
+| `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 
 - Invalid values throw during bootstrap and the process exits non-zero before
   listening.

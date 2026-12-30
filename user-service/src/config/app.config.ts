@@ -1,5 +1,5 @@
 import { registerAs } from '@nestjs/config';
-import { validateEnv, type NodeEnv } from './env.validation.js';
+import { validateEnv, type LogLevel, type NodeEnv } from './env.validation.js';
 
 // Typed `app` config; consumers read it via ConfigService instead of process.env.
 export interface AppConfig {
@@ -9,6 +9,7 @@ export interface AppConfig {
   databaseUrl: string;
   keycloakIssuer: string;
   keycloakAudience: string;
+  logLevel: LogLevel;
 }
 
 export default registerAs('app', (): AppConfig => {
@@ -21,5 +22,6 @@ export default registerAs('app', (): AppConfig => {
     databaseUrl: env.DATABASE_URL,
     keycloakIssuer: env.KEYCLOAK_ISSUER,
     keycloakAudience: env.KEYCLOAK_AUDIENCE,
+    logLevel: env.LOG_LEVEL,
   };
 });

@@ -1,6 +1,7 @@
 import { RequestMethod, ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import type { AppConfig } from './config/app.config.js';
 import { setupSwagger } from './config/swagger.config.js';
@@ -8,7 +9,9 @@ import { setupSwagger } from './config/swagger.config.js';
 // Independent NestJS service with its own build and lifecycle; Keycloak owns authentication.
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  // Buffer startup logs until Pino replaces Nest's default logger.
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.useLogger(app.get(Logger));
 
   // Port comes from validated config (PORT env, default 4001).
   const configService = app.get(ConfigService<{ app: AppConfig }, true>);

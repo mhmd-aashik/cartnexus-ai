@@ -31,6 +31,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       this.logger.log('Database connection established');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'unknown error';
+      this.logger.error(`Database connection failed: ${message}`);
       throw new Error(`Database connection failed: ${message}`);
     }
   }

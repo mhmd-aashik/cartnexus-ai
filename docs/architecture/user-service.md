@@ -33,9 +33,10 @@ stores passwords, issues tokens, or manages roles.
 | `src/common/correlation-id/correlation-id.middleware.ts` | Global `x-correlation-id` middleware (before guards); sets response header and ALS store. |
 | `src/common/correlation-id/correlation-id.context.ts` | `AsyncLocalStorage` store + `getCorrelationId()` accessor. |
 | `src/app.module.ts` | Root module; `ConfigModule.forRoot`, feature modules, and global middleware registration. |
-| `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`, `DATABASE_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`. |
-| `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`, `keycloakIssuer`, `keycloakAudience`). |
+| `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`, `DATABASE_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `LOG_LEVEL`. |
+| `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`, `keycloakIssuer`, `keycloakAudience`, `logLevel`). |
 | `src/config/swagger.config.ts` | Development-only Swagger UI (`/docs`) and OpenAPI JSON (`/docs-json`) with Bearer auth scheme. |
+| `src/config/logger.config.ts` | Pino configuration: service field, ISO timestamps, correlation IDs, redaction, HTTP serializers, `LOG_LEVEL`. |
 | `src/auth/auth.module.ts` | Global JWT guard (`APP_GUARD`) and `JwtVerifierService`. |
 | `src/auth/jwt-auth.guard.ts` | Bearer extraction, `@Public` bypass, 401 handling. |
 | `src/auth/jwt-verifier.service.ts` | Cached remote JWKS verification (RS256, issuer, audience, expiry). |

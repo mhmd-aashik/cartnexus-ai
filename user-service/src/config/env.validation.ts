@@ -3,6 +3,17 @@
 export const NODE_ENV_VALUES = ['development', 'production', 'test'] as const;
 export type NodeEnv = (typeof NODE_ENV_VALUES)[number];
 
+export const LOG_LEVELS = [
+  'fatal',
+  'error',
+  'warn',
+  'info',
+  'debug',
+  'trace',
+  'silent',
+] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
 export interface EnvironmentVariables {
   NODE_ENV: NodeEnv;
   PORT: number;
@@ -10,11 +21,13 @@ export interface EnvironmentVariables {
   DATABASE_URL: string;
   KEYCLOAK_ISSUER: string;
   KEYCLOAK_AUDIENCE: string;
+  LOG_LEVEL: LogLevel;
 }
 
 const DEFAULT_NODE_ENV: NodeEnv = 'development';
 const DEFAULT_PORT = 4001;
 const DEFAULT_SERVICE_NAME = 'user-service';
+const DEFAULT_LOG_LEVEL: LogLevel = 'info';
 
 function formatValue(value: unknown): string {
   return typeof value === 'string' ||
@@ -144,6 +157,20 @@ function parseKeycloakAudience(value: unknown): string {
   return value.trim();
 }
 
+function parseLogLevel(value: unknown): LogLevel {
+  if (value === undefined) {
+    return DEFAULT_LOG_LEVEL;
+  }
+
+  if (typeof value !== 'string' || !LOG_LEVELS.includes(value as LogLevel)) {
+    throw new Error(
+      `Invalid LOG_LEVEL "${formatValue(value)}". Expected one of: ${LOG_LEVELS.join(', ')}.`,
+    );
+  }
+
+  return value as LogLevel;
+}
+
 export function validateEnv(
   raw: Record<string, unknown>,
 ): EnvironmentVariables {
@@ -154,5 +181,6 @@ export function validateEnv(
     DATABASE_URL: parseDatabaseUrl(raw.DATABASE_URL),
     KEYCLOAK_ISSUER: parseKeycloakIssuer(raw.KEYCLOAK_ISSUER),
     KEYCLOAK_AUDIENCE: parseKeycloakAudience(raw.KEYCLOAK_AUDIENCE),
+    LOG_LEVEL: parseLogLevel(raw.LOG_LEVEL),
   };
 }

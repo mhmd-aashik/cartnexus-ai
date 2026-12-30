@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/authenticated-user.interface.js';
@@ -44,6 +45,8 @@ function isUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @Inject(USER_REPOSITORY)
     private readonly userRepository: UserRepository,
@@ -152,6 +155,7 @@ export class UsersService {
   private assertCanAccess(profile: User, actor: AuthenticatedUser): void {
     const isAdmin = actor.roles.includes(Role.Admin);
     if (!isAdmin && profile.keycloakId !== actor.sub) {
+      this.logger.warn('Profile access denied: caller is not owner or admin.');
       throw new ForbiddenException('You can only access your own profile.');
     }
   }
@@ -172,6 +176,9 @@ export class UsersService {
   // Map PostgreSQL unique violations (email, keycloak_id) to HTTP 409.
   private throwIfUniqueViolation(error: unknown): void {
     if (isUniqueViolation(error)) {
+      this.logger.warn(
+        'Profile conflict: email or Keycloak ID already exists.',
+      );
       throw new ConflictException(
         'A user profile with this email or Keycloak ID already exists.',
       );
