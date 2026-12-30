@@ -22,12 +22,16 @@ export interface EnvironmentVariables {
   KEYCLOAK_ISSUER: string;
   KEYCLOAK_AUDIENCE: string;
   LOG_LEVEL: LogLevel;
+  THROTTLE_LIMIT: number;
+  THROTTLE_TTL_SECONDS: number;
 }
 
 const DEFAULT_NODE_ENV: NodeEnv = 'development';
 const DEFAULT_PORT = 4001;
 const DEFAULT_SERVICE_NAME = 'user-service';
 const DEFAULT_LOG_LEVEL: LogLevel = 'info';
+const DEFAULT_THROTTLE_LIMIT = 100;
+const DEFAULT_THROTTLE_TTL_SECONDS = 60;
 
 function formatValue(value: unknown): string {
   return typeof value === 'string' ||
@@ -171,6 +175,38 @@ function parseLogLevel(value: unknown): LogLevel {
   return value as LogLevel;
 }
 
+function parsePositiveInteger(
+  name: string,
+  value: unknown,
+  fallback: number,
+): number {
+  if (value === undefined) {
+    return fallback;
+  }
+
+  const text =
+    typeof value === 'number'
+      ? String(value)
+      : typeof value === 'string'
+        ? value.trim()
+        : '';
+
+  if (!/^\d+$/.test(text)) {
+    throw new Error(
+      `Invalid ${name} "${formatValue(value)}". Expected a positive integer.`,
+    );
+  }
+
+  const parsed = Number(text);
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new Error(
+      `Invalid ${name} "${formatValue(value)}". Expected a positive integer.`,
+    );
+  }
+
+  return parsed;
+}
+
 export function validateEnv(
   raw: Record<string, unknown>,
 ): EnvironmentVariables {
@@ -182,5 +218,15 @@ export function validateEnv(
     KEYCLOAK_ISSUER: parseKeycloakIssuer(raw.KEYCLOAK_ISSUER),
     KEYCLOAK_AUDIENCE: parseKeycloakAudience(raw.KEYCLOAK_AUDIENCE),
     LOG_LEVEL: parseLogLevel(raw.LOG_LEVEL),
+    THROTTLE_LIMIT: parsePositiveInteger(
+      'THROTTLE_LIMIT',
+      raw.THROTTLE_LIMIT,
+      DEFAULT_THROTTLE_LIMIT,
+    ),
+    THROTTLE_TTL_SECONDS: parsePositiveInteger(
+      'THROTTLE_TTL_SECONDS',
+      raw.THROTTLE_TTL_SECONDS,
+      DEFAULT_THROTTLE_TTL_SECONDS,
+    ),
   };
 }

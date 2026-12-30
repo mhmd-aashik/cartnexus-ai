@@ -47,6 +47,7 @@ user-service/
 │   │   ├── app.config.ts          # typed 'app' config (registerAs)
 │   │   ├── env.validation.ts      # env validation (incl. DATABASE_URL)
 │   │   ├── logger.config.ts       # Pino config (level, redaction, correlation)
+│   │   ├── security.config.ts     # Helmet options + request body limit
 │   │   └── swagger.config.ts      # dev-only Swagger at /docs, /docs-json
 │   ├── database/
 │   │   ├── database.module.ts     # dedicated DatabaseModule
@@ -88,9 +89,11 @@ user-service/
 | `@nestjs/core` | Application bootstrap (`NestFactory`) and runtime. |
 | `@nestjs/platform-express` | Express HTTP adapter used by Nest. |
 | `@nestjs/swagger` | Dev-only OpenAPI document generation and Swagger UI (`/docs`, `/docs-json`). |
+| `@nestjs/throttler` | Global in-memory per-IP rate limiting (`ThrottlerModule`, `ThrottlerGuard`). |
 | `class-transformer` | Converts plain request payloads/queries to typed DTO instances (explicit numeric conversion for pagination). |
 | `class-validator` | Declarative validation rules on DTO classes, enforced by the global `ValidationPipe`. |
 | `drizzle-orm` | Type-safe PostgreSQL ORM/query builder; creates the Drizzle instance. |
+| `helmet` | HTTP security headers (CSP, HSTS, nosniff, frameguard, removes X-Powered-By). |
 | `jose` | Verifies Keycloak RS256 JWTs against the cached remote JWKS. |
 | `nestjs-pino` | NestJS integration for Pino (LoggerModule, Nest logger replacement). |
 | `pg` | PostgreSQL driver whose pool Drizzle's node-postgres adapter uses. |
@@ -139,6 +142,8 @@ libraries. Application code reads it through typed `ConfigService`, not `process
 | `KEYCLOAK_ISSUER` | required | `http(s)` URL; expected token `iss` and base for JWKS (`http://localhost:8081/realms/freshcart`) |
 | `KEYCLOAK_AUDIENCE` | required | non-empty string; expected token `aud` (`user-service`) |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
+| `THROTTLE_LIMIT` | `100` | positive integer (requests per window per IP) |
+| `THROTTLE_TTL_SECONDS` | `60` | positive integer (window length in seconds) |
 
 - Invalid values throw during bootstrap and the process exits non-zero before
   listening.

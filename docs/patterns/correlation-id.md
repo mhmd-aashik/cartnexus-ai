@@ -41,11 +41,11 @@ sequenceDiagram
 
 ## Ordering and error responses
 
-- The middleware is registered in `AppModule.configure()` with
-  `consumer.apply(CorrelationIdMiddleware).forRoutes('{*splat}')`, so it runs before
-  authentication guards.
-- Because the response header is set before `next()`, `401` (missing/invalid token)
-  and `403` (RBAC) responses carry the correlation ID too.
+- The middleware is registered in `main.ts` with `app.use(...)` before Helmet, the
+  body parsers, pino-http logging, guards and routes — so even body-limit `413`
+  responses carry the correlation ID.
+- Because the response header is set before `next()`, `401` (missing/invalid token),
+  `403` (RBAC) and `429` (rate limit) responses carry the correlation ID too.
 - `GET /health` is public and receives the same header behavior.
 
 ## Header propagation
@@ -71,7 +71,7 @@ changing method signatures. Structured logging will likewise read
 |---|---|
 | `user-service/src/common/correlation-id/correlation-id.middleware.ts` | Reads/validates `x-correlation-id`, generates a UUID when needed, sets request/response fields, wraps `next()` in the ALS context. |
 | `user-service/src/common/correlation-id/correlation-id.context.ts` | `AsyncLocalStorage` store, `runWithCorrelationId()`, reusable `getCorrelationId()` accessor. |
-| `user-service/src/app.module.ts` | Global middleware registration (`forRoutes('{*splat}')`) before guards. |
+| `user-service/src/main.ts` | Global registration via `app.use(...)` before Helmet, body parsers, logging, guards and routes. |
 
 ## Manual verification results (actual)
 

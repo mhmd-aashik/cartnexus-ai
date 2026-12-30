@@ -17,7 +17,8 @@
   the ID (validating `x-correlation-id` or generating a UUID). `pino-http`'s
   `genReqId` calls the same exported `resolveCorrelationId(req)`, so whichever
   middleware runs first creates the ID and the other reuses it — no second ID is
-  generated. Correlation middleware is registered in `AppModule` before guards.
+  generated. Correlation middleware is registered in `main.ts` before pino-http,
+  body parsers, guards and routes.
 - **Correlation in all logs:**
   - Pino `mixin` reads `getCorrelationId()` from the AsyncLocalStorage context, so
     Nest/application logs emitted during a request carry `correlationId`;
@@ -92,7 +93,7 @@ newline-delimited JSON (no `pino-pretty` configured).
 | File | Role |
 |---|---|
 | `user-service/src/config/logger.config.ts` | `createLoggerParams()`: level, base `service`, ISO timestamp, level formatter, genReqId, mixin, customProps, redaction, serializers, custom log levels. |
-| `user-service/src/app.module.ts` | `LoggerModule.forRootAsync` wiring and middleware registration order. |
+| `user-service/src/app.module.ts` | `LoggerModule.forRootAsync`, throttler and global guard/filter wiring. |
 | `user-service/src/main.ts` | `bufferLogs` + `app.useLogger(app.get(Logger))`. |
 | `user-service/src/common/correlation-id/correlation-id.middleware.ts` | Shared `resolveCorrelationId()` used by middleware and `genReqId`. |
 | `user-service/src/common/correlation-id/correlation-id.context.ts` | `getCorrelationId()` ALS accessor used by Pino mixin. |

@@ -1,13 +1,9 @@
-import {
-  type MiddlewareConsumer,
-  Module,
-  type NestModule,
-} from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module.js';
-import { CorrelationIdMiddleware } from './common/correlation-id/correlation-id.middleware.js';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
 import type { AppConfig } from './config/app.config.js';
 import appConfig from './config/app.config.js';
@@ -36,6 +32,20 @@ import { UsersModule } from './users/users.module.js';
       useFactory: (configService: ConfigService<{ app: AppConfig }, true>) =>
         createLoggerParams(configService),
     }),
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService<{ app: AppConfig }, true>) => {
+        const { throttleLimit, throttleTtlSeconds } = configService.get('app', {
+          infer: true,
+        });
+        return {
+          throttlers: [
+            { limit: throttleLimit, ttl: throttleTtlSeconds * 1000 },
+          ],
+          errorMessage: 'Too many requests. Please try again later.',
+        };
+      },
+    }),
     AuthModule,
     DatabaseModule,
     HealthModule,
@@ -44,11 +54,8 @@ import { UsersModule } from './users/users.module.js';
   providers: [
     // Single global error handler: standardized responses + one server-side error log.
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
+    // Per-IP in-memory rate limiting (uses req.ip; never trusts X-Forwarded-For).
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer): void {
-    // Runs before guards so auth/RBAC error responses also carry the correlation ID.
-    consumer.apply(CorrelationIdMiddleware).forRoutes('{*splat}');
-  }
-}
+export class AppModule {}

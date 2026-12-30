@@ -10,6 +10,8 @@ export interface AppConfig {
   keycloakIssuer: string;
   keycloakAudience: string;
   logLevel: LogLevel;
+  throttleLimit: number;
+  throttleTtlSeconds: number;
 }
 
 export default registerAs('app', (): AppConfig => {
@@ -23,5 +25,7 @@ export default registerAs('app', (): AppConfig => {
     keycloakIssuer: env.KEYCLOAK_ISSUER,
     keycloakAudience: env.KEYCLOAK_AUDIENCE,
     logLevel: env.LOG_LEVEL,
+    throttleLimit: env.THROTTLE_LIMIT,
+    throttleTtlSeconds: env.THROTTLE_TTL_SECONDS,
   };
 });
