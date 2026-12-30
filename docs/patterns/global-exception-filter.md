@@ -66,6 +66,9 @@ flowchart LR
 
 - Clients receive `"Internal server error"` for any status ≥ 500, regardless of the
   internal exception message.
+- Exception: Terminus health-check `503` payloads (`status/info/error/details`) are
+  passed through unchanged so readiness semantics are preserved (see
+  `docs/technologies/nestjs-terminus.md`).
 - Stack traces, database credentials, tokens, and SQL details are never included in
   responses.
 - DTO validation messages from `ValidationPipe` are preserved as an array.

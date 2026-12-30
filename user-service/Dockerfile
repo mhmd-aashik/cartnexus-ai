@@ -26,5 +26,5 @@ USER bun
 EXPOSE 4001
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
-  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-4001}/health" || exit 1
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-4001}/health/ready" || exit 1
 CMD ["bun", "dist/main.js"]

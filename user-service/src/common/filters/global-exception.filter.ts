@@ -39,6 +39,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const isInternal = statusCode >= HttpStatus.INTERNAL_SERVER_ERROR;
     const httpError =
       exception instanceof HttpException ? exception.getResponse() : undefined;
+
+    // Preserve Terminus health-check 503 payloads (status/info/error/details).
+    if (isInternal && this.isHealthCheckResponse(httpError)) {
+      response.status(statusCode).json(httpError);
+      return;
+    }
+
     const details =
       typeof httpError === 'object' && httpError !== null
         ? (httpError as { error?: unknown; message?: unknown })
@@ -65,6 +72,19 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     };
 
     response.status(statusCode).json(body);
+  }
+
+  private isHealthCheckResponse(
+    value: string | object | undefined,
+  ): value is object {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      'status' in value &&
+      'info' in value &&
+      'error' in value &&
+      'details' in value
+    );
   }
 
   private resolveErrorLabel(value: unknown, statusCode: number): string {

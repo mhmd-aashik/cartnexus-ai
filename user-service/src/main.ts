@@ -41,9 +41,13 @@ async function bootstrap(): Promise<void> {
     extended: true,
   });
 
-  // Business routes live under /api/v1/; health stays unversioned for probes.
+  // Business routes live under /api/v1/; health probes stay unversioned and unprefixed.
   app.setGlobalPrefix('api', {
-    exclude: [{ path: 'health', method: RequestMethod.GET }],
+    exclude: [
+      { path: 'health', method: RequestMethod.GET },
+      { path: 'health/live', method: RequestMethod.GET },
+      { path: 'health/ready', method: RequestMethod.GET },
+    ],
   });
   app.enableVersioning({
     type: VersioningType.URI,

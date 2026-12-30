@@ -21,6 +21,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       connectionString: databaseUrl,
       connectionTimeoutMillis: 5000,
     });
+    // Idle-client errors (e.g. DB restart) must not crash the process; readiness reports them.
+    this.pool.on('error', (error: Error) => {
+      this.logger.warn(`Database pool error: ${error.message}`);
+    });
     this.db = drizzle(this.pool);
   }
 

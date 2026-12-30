@@ -56,7 +56,8 @@ user-service/
 │   │   └── schema/
 │   │       └── users.schema.ts    # users table (customer profile)
 │   ├── health/
-│   │   ├── health.controller.ts   # GET /health (outside prefix/versioning)
+│   │   ├── health.controller.ts   # GET /health, /health/live, /health/ready
+│   │   ├── database-health.indicator.ts # Terminus SELECT 1 readiness check (2s timeout)
 │   │   └── health.module.ts
 │   ├── users/
 │   │   ├── dto/
@@ -89,6 +90,7 @@ user-service/
 | `@nestjs/core` | Application bootstrap (`NestFactory`) and runtime. |
 | `@nestjs/platform-express` | Express HTTP adapter used by Nest. |
 | `@nestjs/swagger` | Dev-only OpenAPI document generation and Swagger UI (`/docs`, `/docs-json`). |
+| `@nestjs/terminus` | Health check framework for `/health/live` and `/health/ready` probes. |
 | `@nestjs/throttler` | Global in-memory per-IP rate limiting (`ThrottlerModule`, `ThrottlerGuard`). |
 | `class-transformer` | Converts plain request payloads/queries to typed DTO instances (explicit numeric conversion for pagination). |
 | `class-validator` | Declarative validation rules on DTO classes, enforced by the global `ValidationPipe`. |

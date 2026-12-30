@@ -35,7 +35,7 @@ Added `user-service` service in `docker-compose.yml`:
 | Network | existing `freshcart` (`freshcart_network`) |
 | Depends on | `postgres` healthy, `keycloak` healthy |
 | Shutdown | `init: true`, `stop_grace_period: 10s`, `STOPSIGNAL SIGTERM` |
-| Health check | `wget -q -O /dev/null http://127.0.0.1:${PORT:-4001}/health` every 10s |
+| Health check | `wget -q -O /dev/null http://127.0.0.1:${PORT:-4001}/health/ready` every 10s (readiness probe) |
 
 ### Runtime environment (injected, not baked in)
 

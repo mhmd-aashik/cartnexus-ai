@@ -57,7 +57,9 @@ stores passwords, issues tokens, or manages roles.
 | `src/users/dto/update-user.dto.ts` | Validated update input (mutable fields only). |
 | `src/users/dto/pagination.dto.ts` | Validated page/pageSize with explicit numeric conversion. |
 | `src/users/users.module.ts` | Registers/exports the repository provider. |
-| `src/health/health.module.ts` | Groups the infrastructure health endpoint. |
+| `src/health/health.module.ts` | Imports `TerminusModule` + `DatabaseModule`, provides the database health indicator. |
+| `src/health/database-health.indicator.ts` | Terminus readiness indicator: `SELECT 1` with 2s timeout, sanitized failures. |
+| `src/health/health.controller.ts` | `GET /health`, `/health/live` (no dependencies), `/health/ready` (DB check). |
 | `src/health/health.controller.ts` | `GET /health`, version-neutral and excluded from the global prefix; reads `serviceName` from typed config. |
 | `tsconfig.json` | Strict TypeScript (`strict: true`), decorators + metadata enabled, ESM (`nodenext`). |
 | `.env.example` | Template for `NODE_ENV`, `PORT`, `SERVICE_NAME`; copy to `.env` locally (ignored by Git). |

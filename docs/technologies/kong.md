@@ -18,8 +18,8 @@
   the response header.
 - **Header forwarding** — `Authorization` (and normal headers) are proxied through;
   authentication/RBAC remain enforced by the User Service (JWT + Roles guards).
-- **Internal endpoints stay private** — there is no route for `/health` or `/docs`;
-  through Kong they return `404`.
+- **Internal endpoints stay private** — there is no route for `/health`,
+  `/health/live`, `/health/ready`, or `/docs`; through Kong they return `404`.
 
 ## Architecture
 
