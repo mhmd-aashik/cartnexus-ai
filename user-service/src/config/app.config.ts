@@ -7,6 +7,8 @@ export interface AppConfig {
   port: number;
   serviceName: string;
   databaseUrl: string;
+  keycloakIssuer: string;
+  keycloakAudience: string;
 }
 
 export default registerAs('app', (): AppConfig => {
@@ -17,5 +19,7 @@ export default registerAs('app', (): AppConfig => {
     port: env.PORT,
     serviceName: env.SERVICE_NAME,
     databaseUrl: env.DATABASE_URL,
+    keycloakIssuer: env.KEYCLOAK_ISSUER,
+    keycloakAudience: env.KEYCLOAK_AUDIENCE,
   };
 });

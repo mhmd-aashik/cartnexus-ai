@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -63,6 +64,12 @@ export class UsersService {
     return user;
   }
 
+  async getOwnProfile(id: string, keycloakId: string): Promise<User> {
+    const user = await this.getProfileById(id);
+    this.assertOwnership(user, keycloakId);
+    return user;
+  }
+
   async getProfileByKeycloakId(keycloakId: string): Promise<User> {
     const user = await this.userRepository.findByKeycloakId(keycloakId);
     if (!user) {
@@ -117,6 +124,23 @@ export class UsersService {
     const deleted = await this.userRepository.delete(id);
     if (!deleted) {
       throw new NotFoundException(`User profile "${id}" was not found.`);
+    }
+  }
+
+  async updateOwnProfile(
+    id: string,
+    keycloakId: string,
+    input: UpdateUserInput,
+  ): Promise<User> {
+    const user = await this.getProfileById(id);
+    this.assertOwnership(user, keycloakId);
+    return this.updateProfile(id, input);
+  }
+
+  // Customers may only access their own profile until admin RBAC exists.
+  private assertOwnership(user: User, keycloakId: string): void {
+    if (user.keycloakId !== keycloakId) {
+      throw new ForbiddenException('You can only access your own profile.');
     }
   }
 

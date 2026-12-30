@@ -1,118 +1,98 @@
 # User Profile REST API
 
-> **Status:** CRUD endpoints implemented for local development and verified with
-> curl. The API is unauthenticated and intentionally not exposed through Kong.
+> **Status:** authenticated CRUD (create/read/update) for a user's own profile.
+> Listing and deletion endpoints are disabled until RBAC exists. All endpoints
+> require a Keycloak-issued bearer token; `/health` is public.
 
 ## Endpoints
 
-All routes use the global prefix and URI versioning: `/api/v1/users`.
+All user routes are under `/api/v1/users` and require
+`Authorization: Bearer <access_token>` (see `docs/technologies/keycloak-jwt.md`).
+The profile's `keycloakId` comes from the verified `sub` claim, never the request body.
 
 | Method | Path | Success | Body / query | Purpose |
 |---|---|---|---|---|
-| `POST` | `/api/v1/users` | `201 Created` | `CreateUserDto` JSON | Create a profile. |
-| `GET` | `/api/v1/users` | `200 OK` | `page`, `pageSize` query | Paginated profile list (`{ items, total, page, pageSize }`). |
-| `GET` | `/api/v1/users/:id` | `200 OK` | UUID path param | Fetch one profile. |
-| `PATCH` | `/api/v1/users/:id` | `200 OK` | `UpdateUserDto` JSON | Update mutable profile fields. |
-| `DELETE` | `/api/v1/users/:id` | `204 No Content` | UUID path param | Delete a profile. |
+| `POST` | `/api/v1/users` | `201` | `CreateUserDto` | Create the caller's profile. |
+| `GET` | `/api/v1/users/:id` | `200` | UUID path param | Read the caller's own profile. |
+| `PATCH` | `/api/v1/users/:id` | `200` | `UpdateUserDto` | Update the caller's own profile. |
 
-Error responses: `400` for invalid DTO/query/UUID, `404` for a missing profile,
-`409` for duplicate email or Keycloak ID.
+**Disabled until RBAC:** `GET /api/v1/users` (listing) and
+`DELETE /api/v1/users/:id` (deletion) are removed from the controller; they return
+`404`. Service/repository methods remain for when admin authorization exists.
 
-`CreateUserDto` currently includes a **temporary** `keycloakId` field supplied by the
-client for local development. It must be removed once verified JWT identity replaces
-it (see security limitations). `UpdateUserDto` has no identity fields.
+Errors: `400` invalid DTO/UUID, `401` missing/invalid/expired token, `403` profile
+belongs to another user, `404` profile not found, `409` duplicate email.
 
 ## Request flow
 
 ```mermaid
 flowchart LR
-  client[curl / client] --> pipe["Global ValidationPipe<br/>whitelist + forbidNonWhitelisted + transform"]
-  pipe --> ctrl["UsersController<br/>ParseUUIDPipe on :id"]
-  ctrl --> svc["UsersService<br/>(business rules)"]
-  svc --> repo["USER_REPOSITORY<br/>DrizzleUserRepository"]
+  client[Client with Bearer token] --> guard["Global JwtAuthGuard<br/>JWKS + RS256 verification"]
+  guard --> pipe["Global ValidationPipe"]
+  pipe --> ctrl["UsersController<br/>@CurrentUser + ParseUUIDPipe"]
+  ctrl --> svc["UsersService<br/>ownership checks"]
+  svc --> repo["USER_REPOSITORY"]
   repo --> db[("user_db.users")]
 ```
 
-- The controller stays thin: it maps DTOs to service calls and converts no data
-  beyond passing inputs. All validation happens in pipes/DTOs; all queries stay in
-  the repository.
+`/health` is marked `@Public()` and bypasses the guard.
 
 ## Example requests
 
 ```bash
 BASE=http://localhost:4001/api/v1/users
+TOKEN='<Keycloak access token>'
 
-# Create
-curl -i -X POST "$BASE" -H 'Content-Type: application/json' -d '{
-  "keycloakId": "11111111-1111-4111-8111-111111111111",
+# Create the caller's profile (keycloakId inferred from token `sub`)
+curl -i -X POST "$BASE" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{
   "email": "customer@example.com",
   "firstName": "Customer",
   "lastName": "One",
   "phone": "+971 50 123 4567"
 }'
 
-# Get by id
-curl -i "$BASE/<uuid>"
+# Read own profile
+curl -i -H "Authorization: Bearer $TOKEN" "$BASE/<uuid>"
 
-# List (pagination)
-curl -i "$BASE?page=1&pageSize=20"
+# Update own profile
+curl -i -X PATCH "$BASE/<uuid>" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"firstName":"Updated"}'
 
-# Update
-curl -i -X PATCH "$BASE/<uuid>" -H 'Content-Type: application/json' \
-  -d '{"firstName":"Updated","phone":"+971501234568"}'
-
-# Delete
-curl -i -X DELETE "$BASE/<uuid>"
+# Public health
+curl -i http://localhost:4001/health
 ```
 
-## Verification results (actual)
+## Verification results
 
-Verified against the running production build on `http://localhost:4001`:
-
-- **Create:** `POST /api/v1/users` → `201` with the created row (`id` UUID,
-  `keycloakId`, `email`, names, `phone`, `createdAt`, `updatedAt`).
-- **Retrieve:** `GET /api/v1/users/<id>` → `200` returning the same row.
-- **Pagination:** `GET /api/v1/users?page=1&pageSize=10` → `200`
-  `{"items":[...],"total":1,"page":1,"pageSize":10}`.
-- **Update:** `PATCH /api/v1/users/<id>` with `{firstName, phone}` → `200`, name
-  changed and `updatedAt` advanced (`11:25:55.553Z` → `11:25:55.695Z`).
-- **Duplicate rejection:** a second create with the same `keycloakId`/email, a create
-  with only the duplicate email, and a PATCH setting another row's email to an
-  existing email each returned `409` `"A user profile with this email or Keycloak ID
-  already exists."` (After the first run surfaced a 500 caused by Drizzle wrapping
-  the pg error, `isUniqueViolation` was fixed to inspect the error's `cause` chain.)
-- **Invalid UUID:** `GET /api/v1/users/not-a-uuid` → `400`
-  `"Validation failed (uuid is expected)"`.
-- **Invalid request:** `POST` with bad email, empty `firstName`, and extra `isAdmin`
-  field → `400` listing `"property isAdmin should not exist"`, `"email must be an
-  email"`, `"firstName should not be empty"`.
-- **Missing profile:** `GET /api/v1/users/<random-uuid>` → `404` not found; `GET`
-  after `DELETE` → `404`.
-- **Delete:** `DELETE /api/v1/users/<id>` → `204 No Content`.
-- **Cleanup:** after verification the paginated list returned
-  `{"items":[],"total":0,"page":1,"pageSize":10}` (all temporary records removed).
+- Earlier (pre-auth, Step 17) basic CRUD behaviour was verified with curl: create
+  `201`, read `200`, pagination `200`, update `200` with `updatedAt` advanced,
+  invalid UUID `400`, invalid payload `400`, missing profile `404`, duplicates `409`,
+  delete `204`, and all temporary records cleaned up.
+- After auth changes (current step): missing token → `401`, invalid token → `401`,
+  `Basic` scheme → `401`, public `/health` → `200`, list/delete routes →
+  `404`, and JWT guard checks for valid/expired/wrong-issuer/wrong-audience/wrong-alg
+  tokens against a temporary local JWKS issuer (see `keycloak-jwt.md`).
+- Pending: live Keycloak PKCE-token end-to-end checks (own profile success and
+  cross-user `403`), blocked by auto mode on Keycloak admin operations.
 
 ## Current security limitations
 
-- **No authentication or authorization:** every endpoint is open to anyone who can
-  reach the process; any caller can read, update, or delete any profile.
-- **Client-supplied Keycloak identity (temporary):** `CreateUserDto.keycloakId` is
-  trusted from the request body for local development. It is spoofable and must not
-  reach production; the real `keycloakId` must come from a verified Keycloak JWT.
-- **No ownership checks:** there is no notion of "current user" yet, so nobody can
-  be restricted to their own profile.
-- **Not exposed through Kong:** `infrastructure/kong/kong.yml` has no route to this
-  service, and unauthenticated routes must not be added until auth is in place.
-- **Loopback HTTP only:** the service listens on localhost:4001 with no TLS; no
-  gateway-level rate limiting or CORS applies to direct calls.
-- **No sensitive-data masking or audit logging**; request logging/telemetry is
-  still default Nest output.
+- Authentication is implemented (Keycloak JWT), but **RBAC is not**: role claims are
+  parsed into `AuthenticatedUser.roles` but not yet enforced.
+- Only self-service access exists: no admin listing, deletion, or cross-user access.
+- Keycloak audience mapper must be applied to the live realm
+  (`./scripts/configure-keycloak-audience.sh`) before Keycloak-issued tokens are
+  accepted (token `aud` must include `user-service`).
+- Endpoints are still **not exposed through Kong** and listen on localhost HTTP only;
+  gateway routing/rate limiting is a later task.
+- No audit logging or sensitive-field masking.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `user-service/src/users/users.controller.ts` | REST endpoints, `ParseUUIDPipe`, status codes; delegates to `UsersService`. |
-| `user-service/src/users/users.module.ts` | Registers `UsersController`. |
-| `user-service/src/users/dto/*.dto.ts` | Request validation rules. |
-| `user-service/src/users/users.service.ts` | Business rules, conflict/not-found mapping. |
+| `user-service/src/users/users.controller.ts` | Endpoints, `@CurrentUser`, `ParseUUIDPipe`; thin delegation. |
+| `user-service/src/users/users.service.ts` | Business rules + own-profile ownership checks (`getOwnProfile`, `updateOwnProfile`). |
+| `user-service/src/users/dto/*.dto.ts` | Request validation. |
+| `user-service/src/auth/*` | JWT guard, verifier, decorators (see `keycloak-jwt.md`). |

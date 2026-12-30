@@ -27,6 +27,13 @@ This directory is a completely standalone NestJS application:
 ```
 user-service/
 ├── src/
+│   ├── auth/
+│   │   ├── auth.module.ts         # global JwtAuthGuard (APP_GUARD), JwtVerifierService
+│   │   ├── jwt-auth.guard.ts
+│   │   ├── jwt-verifier.service.ts
+│   │   ├── authenticated-user.interface.ts
+│   │   ├── current-user.decorator.ts
+│   │   └── public.decorator.ts
 │   ├── config/
 │   │   ├── app.config.ts          # typed 'app' config (registerAs)
 │   │   ├── env.validation.ts      # env validation (incl. DATABASE_URL)
@@ -74,6 +81,7 @@ user-service/
 | `class-transformer` | Converts plain request payloads/queries to typed DTO instances (explicit numeric conversion for pagination). |
 | `class-validator` | Declarative validation rules on DTO classes, enforced by the global `ValidationPipe`. |
 | `drizzle-orm` | Type-safe PostgreSQL ORM/query builder; creates the Drizzle instance. |
+| `jose` | Verifies Keycloak RS256 JWTs against the cached remote JWKS. |
 | `pg` | PostgreSQL driver whose pool Drizzle's node-postgres adapter uses. |
 | `reflect-metadata` | Required by Nest's decorator metadata / dependency injection. |
 | `rxjs` | Observable utilities used internally by Nest. |
@@ -115,6 +123,8 @@ libraries. Application code reads it through typed `ConfigService`, not `process
 | `PORT` | `4001` | integer `1`–`65535` |
 | `SERVICE_NAME` | `user-service` | non-empty string; returned by `GET /health` |
 | `DATABASE_URL` | required | `postgresql://` URL with host and database name (this service's `user_db` on `localhost:5433`) |
+| `KEYCLOAK_ISSUER` | required | `http(s)` URL; expected token `iss` and base for JWKS (`http://localhost:8081/realms/freshcart`) |
+| `KEYCLOAK_AUDIENCE` | required | non-empty string; expected token `aud` (`user-service`) |
 
 - Invalid values throw during bootstrap and the process exits non-zero before
   listening.

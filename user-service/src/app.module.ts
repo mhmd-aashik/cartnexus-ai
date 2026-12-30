@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AuthModule } from './auth/auth.module.js';
 import appConfig from './config/app.config.js';
 import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -20,6 +21,7 @@ import { UsersModule } from './users/users.module.js';
       // Typed `app` config namespace.
       load: [appConfig],
     }),
+    AuthModule,
     DatabaseModule,
     HealthModule,
     UsersModule,

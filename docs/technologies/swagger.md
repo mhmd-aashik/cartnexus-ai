@@ -16,8 +16,8 @@ contract during local work without affecting production traffic:
 - The document is built with `DocumentBuilder`:
   - title: **FreshCart User Service**
   - version: **1.0**
-  - description notes that authentication is **not implemented yet** (no security
-    scheme or auth decorators are added).
+  - a Bearer (`http`/`bearer`, JWT) security scheme documents Keycloak access
+    tokens (applied to `/users` routes via `@ApiBearerAuth()`; `/health` stays public).
 - Swagger UI is served at **`/docs`** and the JSON at **`/docs-json`** (outside the
   `/api` prefix and API versioning).
 
@@ -25,22 +25,22 @@ contract during local work without affecting production traffic:
 
 | Method | Path | Documented parameters | Documented responses |
 |---|---|---|---|
-| `POST` | `/api/v1/users` | `CreateUserDto` body | `201`, `400`, `409` |
-| `GET` | `/api/v1/users` | `page`, `pageSize` query | `200`, `400` |
-| `GET` | `/api/v1/users/{id}` | UUID path `id` | `200`, `400`, `404` |
-| `PATCH` | `/api/v1/users/{id}` | UUID path `id`, `UpdateUserDto` body | `200`, `400`, `404`, `409` |
-| `DELETE` | `/api/v1/users/{id}` | UUID path `id` | `204`, `400`, `404` |
+| `POST` | `/api/v1/users` | `CreateUserDto` body | `201`, `400`, `401`, `409` |
+| `GET` | `/api/v1/users/{id}` | UUID path `id` | `200`, `400`, `401`, `403`, `404` |
+| `PATCH` | `/api/v1/users/{id}` | UUID path `id`, `UpdateUserDto` body | `200`, `400`, `401`, `403`, `404`, `409` |
 | `GET` | `/health` | — | `200` (with example response) |
+
+Listing (`GET /api/v1/users`) and deletion (`DELETE /api/v1/users/{id}`) are removed
+from the controller until RBAC exists, so they are not documented.
 
 DTO properties carry `@ApiProperty` / `@ApiPropertyOptional` descriptions, examples
 and constraints:
 
-- `CreateUserDto`: `keycloakId` (temporary local-dev field), `email` (email, max
-  255), `firstName`/`lastName` (required, max 100), `phone` (optional, max 30).
+- `CreateUserDto`: `email` (email, max 255), `firstName`/`lastName` (required, max
+  100), `phone` (optional, max 30); no identity fields.
 - `UpdateUserDto`: `email`, `firstName`, `lastName`, `phone` all optional; no
   identity fields.
-- `PaginationDto`: query parameters documented with type number, `page` min 1
-  default 1, `pageSize` min 1 max 100 default 20.
+- `PaginationDto` remains defined for the future paginated listing endpoint.
 
 ## Configuration files
 
@@ -71,16 +71,17 @@ curl -s -o /dev/null -w '%{http_code}\n' 'http://localhost:4002/api/v1/users' # 
 
 ### Actual verification results
 
-- Development startup: `GET /docs` → `200` (Swagger UI HTML); `GET /docs-json` → `200`.
-- OpenAPI JSON: `info.title = "FreshCart User Service"`, `info.version = "1.0"`,
+- Development startup: `GET /docs` without a token → `200` (Swagger UI is not behind
+  the global JWT guard); `GET /docs-json` → `200`.
+- OpenAPI JSON: `info.title = "FreshCart User Service"`, `info.version = "1.0"`;
   paths `['/api/v1/users', '/api/v1/users/{id}', '/health']`.
-- No security scheme or global security requirement is present
-  (`securitySchemes: []`), matching the fact that authentication is not implemented.
-- `PaginationDto` is documented as query parameters: `page` (`minimum: 1`,
-  `default: 1`), `pageSize` (`minimum: 1`, `maximum: 100`, `default: 20`).
-- Response codes per operation match the table above.
-- Production (`NODE_ENV=production`, port 4002): `/docs` → `404`, `/docs-json` →
-  `404`; existing API (`/api/v1/users`) and `/health` still respond `200`.
+- `components.securitySchemes` contains `bearer`; `/api/v1/users` operations declare
+  `security: [{ bearer: [] }]`.
+- `CreateUserDto` schema properties: `email`, `firstName`, `lastName`, `phone`.
+- Description states `/health` is public and `/users` endpoints require a
+  Keycloak-issued bearer token.
+- Production (`NODE_ENV=production`): `/docs` and `/docs-json` → `404`; the API and
+  `/health` remain available (as verified in Step 18; guard remains dev-only).
 - `prettier --check` clean, `oxlint` exit 0, `bun run build` exit 0.
 
 ## Limitations
@@ -88,5 +89,6 @@ curl -s -o /dev/null -w '%{http_code}\n' 'http://localhost:4002/api/v1/users' # 
 - Swagger is intentionally unavailable outside `development`.
 - Response bodies for user endpoints are described but do not yet have response DTO
   schemas (the `users` table type is not decorated); `/health` has an example only.
-- Authentication is not documented as available because no auth is implemented.
+- Auth is documented as an HTTP Bearer/JWT scheme; it does not describe Keycloak
+  scopes or role requirements in detail (RBAC not implemented yet).
 - Only the User Service exposes Swagger; other services are not initialized yet.

@@ -8,6 +8,8 @@ export interface EnvironmentVariables {
   PORT: number;
   SERVICE_NAME: string;
   DATABASE_URL: string;
+  KEYCLOAK_ISSUER: string;
+  KEYCLOAK_AUDIENCE: string;
 }
 
 const DEFAULT_NODE_ENV: NodeEnv = 'development';
@@ -110,6 +112,38 @@ function parseDatabaseUrl(value: unknown): string {
   return text;
 }
 
+function parseKeycloakIssuer(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error('Invalid KEYCLOAK_ISSUER. Expected an http(s) URL.');
+  }
+
+  const text = value.trim();
+  let url: URL;
+
+  try {
+    url = new URL(text);
+  } catch {
+    throw new Error('Invalid KEYCLOAK_ISSUER. Expected a valid URL.');
+  }
+
+  if (
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.hostname === ''
+  ) {
+    throw new Error('Invalid KEYCLOAK_ISSUER. Expected an http(s) URL.');
+  }
+
+  return text.replace(/\/+$/, '');
+}
+
+function parseKeycloakAudience(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error('Invalid KEYCLOAK_AUDIENCE. Expected a non-empty string.');
+  }
+
+  return value.trim();
+}
+
 export function validateEnv(
   raw: Record<string, unknown>,
 ): EnvironmentVariables {
@@ -118,5 +152,7 @@ export function validateEnv(
     PORT: parsePort(raw.PORT),
     SERVICE_NAME: parseServiceName(raw.SERVICE_NAME),
     DATABASE_URL: parseDatabaseUrl(raw.DATABASE_URL),
+    KEYCLOAK_ISSUER: parseKeycloakIssuer(raw.KEYCLOAK_ISSUER),
+    KEYCLOAK_AUDIENCE: parseKeycloakAudience(raw.KEYCLOAK_AUDIENCE),
   };
 }

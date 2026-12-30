@@ -8,19 +8,8 @@ import {
   MaxLength,
 } from 'class-validator';
 
-// Local-development placeholder for Keycloak `sub`; replaced by verified JWT identity later.
+// Profile fields only; Keycloak identity comes from the verified access token.
 export class CreateUserDto {
-  @ApiProperty({
-    description:
-      'Temporary local-development Keycloak subject; will come from a verified token later.',
-    example: '11111111-1111-4111-8111-111111111111',
-    maxLength: 255,
-  })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
-  keycloakId: string;
-
   @ApiProperty({
     description: 'Customer email address.',
     example: 'customer@example.com',

@@ -1,6 +1,7 @@
 import { Controller, Get, VERSION_NEUTRAL } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/public.decorator.js';
 import type { AppConfig } from '../config/app.config.js';
 
 export interface HealthResponse {
@@ -11,6 +12,7 @@ export interface HealthResponse {
 
 // Infrastructure probe: stable across API versions, outside the global prefix and versioning.
 @ApiTags('health')
+@Public()
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(

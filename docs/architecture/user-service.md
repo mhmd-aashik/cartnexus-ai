@@ -31,9 +31,13 @@ stores passwords, issues tokens, or manages roles.
 |---|---|
 | `src/main.ts` | Bootstrap: Express app via `NestFactory`, port from typed `ConfigService`, global prefix `api`, URI versioning default `1`, graceful shutdown hooks. |
 | `src/app.module.ts` | Root module; `ConfigModule.forRoot` (global, cached, validated, `app` config loaded) and `HealthModule`. |
-| `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`, `DATABASE_URL`; throws on invalid values. |
-| `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`). |
-| `src/config/swagger.config.ts` | Development-only Swagger UI (`/docs`) and OpenAPI JSON (`/docs-json`). |
+| `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`, `DATABASE_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`. |
+| `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`, `keycloakIssuer`, `keycloakAudience`). |
+| `src/config/swagger.config.ts` | Development-only Swagger UI (`/docs`) and OpenAPI JSON (`/docs-json`) with Bearer auth scheme. |
+| `src/auth/auth.module.ts` | Global JWT guard (`APP_GUARD`) and `JwtVerifierService`. |
+| `src/auth/jwt-auth.guard.ts` | Bearer extraction, `@Public` bypass, 401 handling. |
+| `src/auth/jwt-verifier.service.ts` | Cached remote JWKS verification (RS256, issuer, audience, expiry). |
+| `src/auth/current-user.decorator.ts`, `authenticated-user.interface.ts`, `public.decorator.ts` | Typed authenticated user and route decorators. |
 | `src/database/database.module.ts` | Dedicated `DatabaseModule` providing `DatabaseService`. |
 | `src/database/database.service.ts` | `pg` pool + Drizzle instance, startup connectivity check, pool shutdown. |
 | `src/database/schema.ts` | Drizzle schema entry re-exporting `schema/users.schema.ts`. |

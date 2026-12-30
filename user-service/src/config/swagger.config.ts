@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { NodeEnv } from './env.validation.js';
 
-// Serves /docs and /docs-json in development only; no auth scheme is advertised yet.
+// Serves /docs and /docs-json in development only; Bearer JWT scheme documents Keycloak tokens.
 export function setupSwagger(app: INestApplication, nodeEnv: NodeEnv): void {
   if (nodeEnv !== 'development') {
     return;
@@ -11,9 +11,15 @@ export function setupSwagger(app: INestApplication, nodeEnv: NodeEnv): void {
   const config = new DocumentBuilder()
     .setTitle('FreshCart User Service')
     .setDescription(
-      'Customer profile API for local development. Authentication is not implemented yet.',
+      'Customer profile API. /health is public; /users endpoints require a Keycloak-issued bearer token.',
     )
     .setVersion('1.0')
+    .addBearerAuth({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+      description: 'Keycloak access token for audience user-service.',
+    })
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
