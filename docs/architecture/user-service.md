@@ -1,9 +1,8 @@
 # User Service Architecture
 
-> **Status:** initialized and verified as a standalone NestJS application with
-> validated, centralized configuration (`@nestjs/config`), a Drizzle/pg connection
-> to its own `user_db` (provisioning pending), and one infrastructure health
-> endpoint. No business features are implemented.
+> **Status:** standalone NestJS application with centralized config, Drizzle/pg
+> connection to `user_db`, validated DTOs, and unauthenticated profile CRUD at
+> `/api/v1/users` plus `/health`. See `user-profile-api.md`.
 
 ## Responsibilities
 
@@ -42,7 +41,8 @@ stores passwords, issues tokens, or manages roles.
 | `src/users/user.repository.ts` | `UserRepository` interface, `USER_REPOSITORY` token, pagination/update types. |
 | `src/users/drizzle-user.repository.ts` | Drizzle implementation of the seven repository methods. |
 | `src/users/users.service.ts` | Profile business rules (conflicts, not-found, immutable fields, pagination limits). |
-| `src/users/dto/create-user.dto.ts` | Validated create-profile input (no identity fields). |
+| `src/users/users.controller.ts` | REST endpoints `/api/v1/users` (POST/GET/PATCH/DELETE, `ParseUUIDPipe`). |
+| `src/users/dto/create-user.dto.ts` | Validated create-profile input (includes temporary client-supplied `keycloakId` for local dev). |
 | `src/users/dto/update-user.dto.ts` | Validated update input (mutable fields only). |
 | `src/users/dto/pagination.dto.ts` | Validated page/pageSize with explicit numeric conversion. |
 | `src/users/users.module.ts` | Registers/exports the repository provider. |

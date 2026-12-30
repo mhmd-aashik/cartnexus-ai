@@ -44,7 +44,8 @@ user-service/
 │   │   │   ├── create-user.dto.ts
 │   │   │   ├── update-user.dto.ts
 │   │   │   └── pagination.dto.ts
-│   │   ├── users.module.ts        # registers USER_REPOSITORY and UsersService
+│   │   ├── users.module.ts        # registers controller, service, repository
+│   │   ├── users.controller.ts    # REST endpoints (/api/v1/users)
 │   │   ├── user.repository.ts     # interface, token, pagination/update types
 │   │   ├── drizzle-user.repository.ts
 │   │   └── users.service.ts       # profile business rules

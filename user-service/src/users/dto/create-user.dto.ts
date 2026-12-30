@@ -7,8 +7,13 @@ import {
   MaxLength,
 } from 'class-validator';
 
-// Client-supplied profile fields only; Keycloak identity is never accepted here.
+// Local-development placeholder for Keycloak `sub`; replaced by verified JWT identity later.
 export class CreateUserDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  keycloakId: string;
+
   @IsEmail()
   @MaxLength(255)
   email: string;

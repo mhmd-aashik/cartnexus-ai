@@ -1,7 +1,7 @@
 # User Service Layer
 
-> **Status:** `UsersService` is implemented and registered in `UsersModule`. No
-> controller or HTTP endpoint uses it yet.
+> **Status:** `UsersService` is implemented and registered in `UsersModule`, and used
+> by `UsersController` (`/api/v1/users`). See `user-profile-api.md`.
 
 ## Responsibility
 
@@ -61,4 +61,4 @@ flowchart LR
 
 - **Implemented:** `UsersService` with all six methods, conflict/not-found/validation handling, module registration.
 - **Verified:** TypeScript build, lint/format, NestJS dependency initialization.
-- **Not implemented:** controllers/HTTP endpoints, Keycloak integration, automated tests.
+- **Not implemented:** verified Keycloak identity (temporary client `keycloakId` still accepted by the API), automated tests.

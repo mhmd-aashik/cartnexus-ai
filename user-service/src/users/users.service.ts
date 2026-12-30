@@ -19,13 +19,24 @@ const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
 const IMMUTABLE_FIELDS = ['id', 'keycloakId'] as const;
 
+// Drizzle wraps driver errors; inspect the cause chain for PostgreSQL code 23505.
 function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: unknown }).code === '23505'
-  );
+  let current: unknown = error;
+
+  for (
+    let depth = 0;
+    depth < 5 && typeof current === 'object' && current !== null;
+    depth += 1
+  ) {
+    if ('code' in current && (current as { code?: unknown }).code === '23505') {
+      return true;
+    }
+
+    current =
+      'cause' in current ? (current as { cause?: unknown }).cause : undefined;
+  }
+
+  return false;
 }
 
 @Injectable()

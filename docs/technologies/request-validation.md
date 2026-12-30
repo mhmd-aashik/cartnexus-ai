@@ -32,7 +32,7 @@ flowchart LR
 
 | File | Fields and rules |
 |---|---|
-| `user-service/src/users/dto/create-user.dto.ts` | `email` required, valid email, max 255; `firstName` and `lastName` required non-empty strings, max 100; `phone` optional string matching `^\+?[\d\s()-]{7,30}$`. No `id` or `keycloakId`. |
+| `user-service/src/users/dto/create-user.dto.ts` | `email` required, valid email, max 255; `firstName` and `lastName` required non-empty strings, max 100; `phone` optional string matching `^\+?[\d\s()-]{7,30}$`. `keycloakId` is a temporary local-development input (non-empty string, max 255) until verified JWT identity replaces it; no `id`. |
 | `user-service/src/users/dto/update-user.dto.ts` | `email`, `firstName`, `lastName`, `phone` all optional with the same rules; `phone` may be `null`. No `id`, `keycloakId`, or other identity field — `forbidNonWhitelisted` rejects requests that send them. Keycloak identity will come from a verified token, never client input. |
 | `user-service/src/users/dto/pagination.dto.ts` | `page` optional integer `>= 1`, default `1`; `pageSize` optional integer `1..100`, default `20`; both use `@Type(() => Number)` for explicit numeric transformation. |
 
