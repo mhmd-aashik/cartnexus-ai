@@ -259,7 +259,7 @@ services:
       # Canonical issuer stays localhost:8081; JWKS is fetched via keycloak:8080 inside Docker.
       KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8081/realms/freshcart}
       KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-user-service}
-      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/freshcart/protocol/openid-connect/certs
+      KEYCLOAK_JWKS_URL: ${KEYCLOAK_JWKS_URL:-http://keycloak:8080/realms/freshcart/protocol/openid-connect/certs}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
       THROTTLE_TTL_SECONDS: ${THROTTLE_TTL_SECONDS:-60}

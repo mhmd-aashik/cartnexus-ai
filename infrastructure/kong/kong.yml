@@ -1,10 +1,17 @@
 # DB-less Kong config. Routing is not authorization; routes use /api/v1/ (see docs/technologies/kong.md).
-# No routes until upstreams exist; planned services use ports 4001-4008.
+# Only the User Service is routed; /health and Swagger stay internal.
 
 _format_version: "3.0"
 
-services: []
-routes: []
+services:
+  - name: user-service
+    url: http://user-service:4001
+    routes:
+      - name: user-service-v1
+        # Match /api/v1/users and subpaths; strip_path false keeps full path upstream.
+        paths:
+          - /api/v1/users
+        strip_path: false
 
 plugins:
   # Explicit localhost frontend origins only (no wildcard); keep in sync with Keycloak clients.
@@ -28,11 +35,18 @@ plugins:
       max_age: 3600
       preflight_continue: false
 
-  # Open-source limiter: 300 req/min per IP, in-memory (single node); change `minute` and restart Kong.
+  # Open-source limiter: 60 req/min per IP, in-memory local policy; change minute and reload Kong.
   - name: rate-limiting
     config:
-      minute: 300
+      minute: 60
       policy: local
       limit_by: ip
       fault_tolerant: true
       hide_client_headers: false
+
+  # Preserve a client's x-correlation-id or generate a UUID; echo it on the response.
+  - name: correlation-id
+    config:
+      header_name: x-correlation-id
+      generator: uuid
+      echo_downstream: true

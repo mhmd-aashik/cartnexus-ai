@@ -98,7 +98,8 @@ disabled.
 
 ## Notable notes
 
-- No automatic database migration runs on container start (`CMD` only starts Node/Bun app).
-- No Kong route was added; service is reachable only via localhost:4001.
+- No automatic database migration runs on container start (`CMD` only starts the Bun app).
+- Kong routing to this service was added in Step 26 (`/api/v1/users` through
+  `http://localhost:8000`); see `docs/technologies/kong.md`.
 - Live Keycloak-token end-to-end verification still depends on running
   `./scripts/configure-keycloak-audience.sh`.
