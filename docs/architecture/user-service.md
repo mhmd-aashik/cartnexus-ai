@@ -42,6 +42,9 @@ stores passwords, issues tokens, or manages roles.
 | `src/users/user.repository.ts` | `UserRepository` interface, `USER_REPOSITORY` token, pagination/update types. |
 | `src/users/drizzle-user.repository.ts` | Drizzle implementation of the seven repository methods. |
 | `src/users/users.service.ts` | Profile business rules (conflicts, not-found, immutable fields, pagination limits). |
+| `src/users/dto/create-user.dto.ts` | Validated create-profile input (no identity fields). |
+| `src/users/dto/update-user.dto.ts` | Validated update input (mutable fields only). |
+| `src/users/dto/pagination.dto.ts` | Validated page/pageSize with explicit numeric conversion. |
 | `src/users/users.module.ts` | Registers/exports the repository provider. |
 | `src/health/health.module.ts` | Groups the infrastructure health endpoint. |
 | `src/health/health.controller.ts` | `GET /health`, version-neutral and excluded from the global prefix; reads `serviceName` from typed config. |

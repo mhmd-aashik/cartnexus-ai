@@ -40,6 +40,10 @@ user-service/
 │   │   ├── health.controller.ts   # GET /health (outside prefix/versioning)
 │   │   └── health.module.ts
 │   ├── users/
+│   │   ├── dto/
+│   │   │   ├── create-user.dto.ts
+│   │   │   ├── update-user.dto.ts
+│   │   │   └── pagination.dto.ts
 │   │   ├── users.module.ts        # registers USER_REPOSITORY and UsersService
 │   │   ├── user.repository.ts     # interface, token, pagination/update types
 │   │   ├── drizzle-user.repository.ts
@@ -64,6 +68,8 @@ user-service/
 | `@nestjs/config` | Centralized, validated and cached environment configuration (`ConfigModule`, `ConfigService`). |
 | `@nestjs/core` | Application bootstrap (`NestFactory`) and runtime. |
 | `@nestjs/platform-express` | Express HTTP adapter used by Nest. |
+| `class-transformer` | Converts plain request payloads/queries to typed DTO instances (explicit numeric conversion for pagination). |
+| `class-validator` | Declarative validation rules on DTO classes, enforced by the global `ValidationPipe`. |
 | `drizzle-orm` | Type-safe PostgreSQL ORM/query builder; creates the Drizzle instance. |
 | `pg` | PostgreSQL driver whose pool Drizzle's node-postgres adapter uses. |
 | `reflect-metadata` | Required by Nest's decorator metadata / dependency injection. |
