@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+*.log
+
+# Local env files and dev-only assets stay out of the build context.
+.env
+.env.*
+drizzle/
+drizzle.config.ts
+README.md
+.git/

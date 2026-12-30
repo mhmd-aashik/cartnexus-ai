@@ -13,16 +13,13 @@ export class JwtVerifierService {
   private readonly audience: string;
 
   constructor(configService: ConfigService<{ app: AppConfig }, true>) {
-    const { keycloakIssuer, keycloakAudience } = configService.get('app', {
-      infer: true,
-    });
+    const { keycloakIssuer, keycloakAudience, keycloakJwksUrl } =
+      configService.get('app', { infer: true });
 
     this.issuer = keycloakIssuer;
     this.audience = keycloakAudience;
     // Remote JWKS resolver caches keys and refreshes them on rotation.
-    this.jwks = createRemoteJWKSet(
-      new URL(`${this.issuer}/protocol/openid-connect/certs`),
-    );
+    this.jwks = createRemoteJWKSet(new URL(keycloakJwksUrl));
   }
 
   async verify(token: string): Promise<AuthenticatedUser> {

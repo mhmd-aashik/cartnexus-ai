@@ -52,6 +52,7 @@ Validated environment variables (required, checked at startup):
 |---|---|---|
 | `KEYCLOAK_ISSUER` | `http://localhost:8081/realms/freshcart` | Expected `iss` claim and base for the JWKS URL. |
 | `KEYCLOAK_AUDIENCE` | `user-service` | Expected `aud` claim. |
+| `KEYCLOAK_JWKS_URL` (optional) | derived from issuer | Internal JWKS URL for container networking (e.g. `http://keycloak:8080/realms/freshcart/protocol/openid-connect/certs`); issuer claim validation still uses the canonical `KEYCLOAK_ISSUER`. |
 
 Issuer and audience validation are always enabled; algorithms are restricted to
 `['RS256']`.

@@ -21,6 +21,7 @@ export interface EnvironmentVariables {
   DATABASE_URL: string;
   KEYCLOAK_ISSUER: string;
   KEYCLOAK_AUDIENCE: string;
+  KEYCLOAK_JWKS_URL?: string;
   LOG_LEVEL: LogLevel;
   THROTTLE_LIMIT: number;
   THROTTLE_TTL_SECONDS: number;
@@ -161,6 +162,37 @@ function parseKeycloakAudience(value: unknown): string {
   return value.trim();
 }
 
+function parseOptionalHttpUrl(
+  name: string,
+  value: unknown,
+): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`Invalid ${name}. Expected an http(s) URL.`);
+  }
+
+  const text = value.trim();
+  let url: URL;
+
+  try {
+    url = new URL(text);
+  } catch {
+    throw new Error(`Invalid ${name}. Expected a valid URL.`);
+  }
+
+  if (
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.hostname === ''
+  ) {
+    throw new Error(`Invalid ${name}. Expected an http(s) URL.`);
+  }
+
+  return text;
+}
+
 function parseLogLevel(value: unknown): LogLevel {
   if (value === undefined) {
     return DEFAULT_LOG_LEVEL;
@@ -217,6 +249,10 @@ export function validateEnv(
     DATABASE_URL: parseDatabaseUrl(raw.DATABASE_URL),
     KEYCLOAK_ISSUER: parseKeycloakIssuer(raw.KEYCLOAK_ISSUER),
     KEYCLOAK_AUDIENCE: parseKeycloakAudience(raw.KEYCLOAK_AUDIENCE),
+    KEYCLOAK_JWKS_URL: parseOptionalHttpUrl(
+      'KEYCLOAK_JWKS_URL',
+      raw.KEYCLOAK_JWKS_URL,
+    ),
     LOG_LEVEL: parseLogLevel(raw.LOG_LEVEL),
     THROTTLE_LIMIT: parsePositiveInteger(
       'THROTTLE_LIMIT',

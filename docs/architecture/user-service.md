@@ -35,7 +35,7 @@ stores passwords, issues tokens, or manages roles.
 | `src/common/filters/global-exception.filter.ts` | Global `APP_FILTER`: standardized error JSON, generic 500 message, sanitized error log. |
 | `src/app.module.ts` | Root module; `ConfigModule.forRoot`, LoggerModule, ThrottlerModule, feature modules, global guards/filter. |
 | `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`, `DATABASE_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `LOG_LEVEL`. |
-| `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`, `keycloakIssuer`, `keycloakAudience`, `logLevel`). |
+| `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`, `keycloakIssuer`, `keycloakAudience`, `keycloakJwksUrl`, `logLevel`, throttling fields). |
 | `src/config/swagger.config.ts` | Development-only Swagger UI (`/docs`) and OpenAPI JSON (`/docs-json`) with Bearer auth scheme. |
 | `src/config/logger.config.ts` | Pino configuration: service field, ISO timestamps, correlation IDs, redaction, HTTP serializers, `LOG_LEVEL`. |
 | `src/config/security.config.ts` | Helmet options (dev CSP relaxation) and `REQUEST_BODY_LIMIT` (10kb). |

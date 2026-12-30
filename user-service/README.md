@@ -141,6 +141,7 @@ libraries. Application code reads it through typed `ConfigService`, not `process
 | `DATABASE_URL` | required | `postgresql://` URL with host and database name (this service's `user_db` on `localhost:5433`) |
 | `KEYCLOAK_ISSUER` | required | `http(s)` URL; expected token `iss` and base for JWKS (`http://localhost:8081/realms/freshcart`) |
 | `KEYCLOAK_AUDIENCE` | required | non-empty string; expected token `aud` (`user-service`) |
+| `KEYCLOAK_JWKS_URL` | optional | `http(s)` URL; defaults to `<KEYCLOAK_ISSUER>/protocol/openid-connect/certs` (Docker uses the internal `http://keycloak:8080/...` URL) |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 | `THROTTLE_LIMIT` | `100` | positive integer (requests per window per IP) |
 | `THROTTLE_TTL_SECONDS` | `60` | positive integer (window length in seconds) |

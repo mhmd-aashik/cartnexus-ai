@@ -243,6 +243,41 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  user-service:
+    # Independent NestJS service built from ./user-service; secrets injected at runtime.
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    image: freshcart-user-service:local
+    container_name: freshcart-user-service
+    environment:
+      NODE_ENV: production
+      PORT: "4001"
+      SERVICE_NAME: user-service
+      # Internal Postgres hostname; host port 5433 is unchanged for local runs.
+      DATABASE_URL: postgresql://${USER_DB_USER:-user_service}:${USER_DB_PASSWORD:?Set USER_DB_PASSWORD in .env}@postgres:5432/user_db
+      # Canonical issuer stays localhost:8081; JWKS is fetched via keycloak:8080 inside Docker.
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8081/realms/freshcart}
+      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-user-service}
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/freshcart/protocol/openid-connect/certs
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
+      THROTTLE_TTL_SECONDS: ${THROTTLE_TTL_SECONDS:-60}
+    ports:
+      # Development host port bound to loopback only.
+      - "127.0.0.1:4001:4001"
+    networks:
+      - freshcart
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    # PID 1 init forwards SIGTERM so Nest shutdown hooks run cleanly.
+    init: true
+    stop_grace_period: 10s
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     # Explicit name; remove only with an explicit `docker compose down -v`.

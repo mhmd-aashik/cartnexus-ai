@@ -9,6 +9,7 @@ export interface AppConfig {
   databaseUrl: string;
   keycloakIssuer: string;
   keycloakAudience: string;
+  keycloakJwksUrl: string;
   logLevel: LogLevel;
   throttleLimit: number;
   throttleTtlSeconds: number;
@@ -24,6 +25,10 @@ export default registerAs('app', (): AppConfig => {
     databaseUrl: env.DATABASE_URL,
     keycloakIssuer: env.KEYCLOAK_ISSUER,
     keycloakAudience: env.KEYCLOAK_AUDIENCE,
+    // Canonical issuer stays for `iss` checks; separate JWKS URL for container networks.
+    keycloakJwksUrl:
+      env.KEYCLOAK_JWKS_URL ??
+      `${env.KEYCLOAK_ISSUER}/protocol/openid-connect/certs`,
     logLevel: env.LOG_LEVEL,
     throttleLimit: env.THROTTLE_LIMIT,
     throttleTtlSeconds: env.THROTTLE_TTL_SECONDS,
