@@ -4,6 +4,7 @@ import appConfig from './config/app.config.js';
 import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { UsersModule } from './users/users.module.js';
 
 // Each service owns its config; ConfigModule validates and caches env vars and fails
 // startup on invalid values. Docker/Kubernetes inject env vars; `.env` is local-only.
@@ -21,6 +22,7 @@ import { HealthModule } from './health/health.module.js';
     }),
     DatabaseModule,
     HealthModule,
+    UsersModule,
   ],
 })
 export class AppModule {}
