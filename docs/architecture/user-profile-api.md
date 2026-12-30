@@ -1,8 +1,7 @@
 # User Profile REST API
 
-> **Status:** authenticated CRUD (create/read/update) for a user's own profile.
-> Listing and deletion endpoints are disabled until RBAC exists. All endpoints
-> require a Keycloak-issued bearer token; `/health` is public.
+> **Status:** authenticated CRUD with RBAC: customers manage only their own profile;
+> admins can list, view, update, and delete profiles. `/health` is public.
 
 ## Endpoints
 
@@ -10,18 +9,17 @@ All user routes are under `/api/v1/users` and require
 `Authorization: Bearer <access_token>` (see `docs/technologies/keycloak-jwt.md`).
 The profile's `keycloakId` comes from the verified `sub` claim, never the request body.
 
-| Method | Path | Success | Body / query | Purpose |
-|---|---|---|---|---|
-| `POST` | `/api/v1/users` | `201` | `CreateUserDto` | Create the caller's profile. |
-| `GET` | `/api/v1/users/:id` | `200` | UUID path param | Read the caller's own profile. |
-| `PATCH` | `/api/v1/users/:id` | `200` | `UpdateUserDto` | Update the caller's own profile. |
+| Method | Path | Success | Access | Body / query | Purpose |
+|---|---|---|---|---|---|
+| `POST` | `/api/v1/users` | `201` | customer, admin | `CreateUserDto` | Create the caller's profile. |
+| `GET` | `/api/v1/users` | `200` | admin only | `page`, `pageSize` | Paginated list of all profiles. |
+| `GET` | `/api/v1/users/:id` | `200` | own profile or admin | UUID path param | Read a profile. |
+| `PATCH` | `/api/v1/users/:id` | `200` | own profile or admin | `UpdateUserDto` | Update a profile. |
+| `DELETE` | `/api/v1/users/:id` | `204` | admin only | UUID path param | Delete a profile. |
 
-**Disabled until RBAC:** `GET /api/v1/users` (listing) and
-`DELETE /api/v1/users/:id` (deletion) are removed from the controller; they return
-`404`. Service/repository methods remain for when admin authorization exists.
-
-Errors: `400` invalid DTO/UUID, `401` missing/invalid/expired token, `403` profile
-belongs to another user, `404` profile not found, `409` duplicate email.
+Errors: `400` invalid DTO/UUID, `401` missing/invalid/expired token, `403`
+insufficient role or another customer's profile, `404` profile not found, `409`
+duplicate email. See `docs/patterns/rbac.md` for the full permission matrix.
 
 ## Request flow
 
@@ -78,9 +76,9 @@ curl -i http://localhost:4001/health
 
 ## Current security limitations
 
-- Authentication is implemented (Keycloak JWT), but **RBAC is not**: role claims are
-  parsed into `AuthenticatedUser.roles` but not yet enforced.
-- Only self-service access exists: no admin listing, deletion, or cross-user access.
+- **RBAC implemented** for customer vs admin using verified JWT realm roles; no
+  finer-grained permissions or admin UI yet.
+- Customers cannot access other customers' profiles or admin endpoints (`403`).
 - Keycloak audience mapper must be applied to the live realm
   (`./scripts/configure-keycloak-audience.sh`) before Keycloak-issued tokens are
   accepted (token `aud` must include `user-service`).

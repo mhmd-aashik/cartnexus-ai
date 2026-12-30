@@ -28,9 +28,12 @@ This directory is a completely standalone NestJS application:
 user-service/
 ├── src/
 │   ├── auth/
-│   │   ├── auth.module.ts         # global JwtAuthGuard (APP_GUARD), JwtVerifierService
+│   │   ├── auth.module.ts         # global JwtAuthGuard + RolesGuard (APP_GUARD)
 │   │   ├── jwt-auth.guard.ts
 │   │   ├── jwt-verifier.service.ts
+│   │   ├── role.enum.ts           # customer | admin
+│   │   ├── roles.decorator.ts     # @Roles()
+│   │   ├── roles.guard.ts
 │   │   ├── authenticated-user.interface.ts
 │   │   ├── current-user.decorator.ts
 │   │   └── public.decorator.ts

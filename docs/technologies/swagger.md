@@ -25,13 +25,12 @@ contract during local work without affecting production traffic:
 
 | Method | Path | Documented parameters | Documented responses |
 |---|---|---|---|
-| `POST` | `/api/v1/users` | `CreateUserDto` body | `201`, `400`, `401`, `409` |
+| `POST` | `/api/v1/users` | `CreateUserDto` body | `201`, `400`, `401`, `403`, `409` |
+| `GET` | `/api/v1/users` | `page`, `pageSize` query | `200`, `400`, `401`, `403` (admin only) |
 | `GET` | `/api/v1/users/{id}` | UUID path `id` | `200`, `400`, `401`, `403`, `404` |
 | `PATCH` | `/api/v1/users/{id}` | UUID path `id`, `UpdateUserDto` body | `200`, `400`, `401`, `403`, `404`, `409` |
+| `DELETE` | `/api/v1/users/{id}` | UUID path `id` | `204`, `400`, `401`, `403`, `404` (admin only) |
 | `GET` | `/health` | — | `200` (with example response) |
-
-Listing (`GET /api/v1/users`) and deletion (`DELETE /api/v1/users/{id}`) are removed
-from the controller until RBAC exists, so they are not documented.
 
 DTO properties carry `@ApiProperty` / `@ApiPropertyOptional` descriptions, examples
 and constraints:
@@ -40,7 +39,8 @@ and constraints:
   100), `phone` (optional, max 30); no identity fields.
 - `UpdateUserDto`: `email`, `firstName`, `lastName`, `phone` all optional; no
   identity fields.
-- `PaginationDto` remains defined for the future paginated listing endpoint.
+- `PaginationDto`: query parameters `page` (min 1, default 1) and `pageSize`
+  (min 1, max 100, default 20) for the admin listing endpoint.
 
 ## Configuration files
 

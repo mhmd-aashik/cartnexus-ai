@@ -11,7 +11,7 @@ export function setupSwagger(app: INestApplication, nodeEnv: NodeEnv): void {
   const config = new DocumentBuilder()
     .setTitle('FreshCart User Service')
     .setDescription(
-      'Customer profile API. /health is public; /users endpoints require a Keycloak-issued bearer token.',
+      'Customer profile API. /health is public; /users requires a Keycloak bearer token (customer or admin role; admin only for listing and deletion).',
     )
     .setVersion('1.0')
     .addBearerAuth({

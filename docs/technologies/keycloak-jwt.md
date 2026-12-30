@@ -25,9 +25,9 @@
    `roles` from `realm_access.roles`) is attached to the request; `@CurrentUser()`
    exposes it to controllers. Failures return a generic `401`; tokens are never logged.
 7. The verified `sub` is the only source of `keycloakId` when creating a profile.
-   Reads/updates are limited to the caller's own profile (`403` for another user's
-   profile). Listing (`GET /users`) and deletion (`DELETE /users/:id`) remain
-   disabled until RBAC is implemented.
+   Customers can read/update only their own profile; `admin` realm-role holders can
+   list, view, update, and delete profiles. See `docs/patterns/rbac.md` for the
+   permission matrix.
 
 ```mermaid
 sequenceDiagram
@@ -137,6 +137,6 @@ curl -i -H "Authorization: Bearer <access_token>" \
 - Access tokens are never logged; both missing and invalid tokens get generic 401s.
 - `KEYCLOAK_ISSUER` and `KEYCLOAK_AUDIENCE` are validated at startup and always
   enforced during verification.
-- Until RBAC/admin roles exist, authenticated users can only read/update their own
-  profile; admin-style listing and deletion endpoints are not exposed.
+- Customers can only read/update their own profile; admins (`admin` realm role) can
+  list, view, update, and delete profiles (see `docs/patterns/rbac.md`).
 - Swagger remains available only in development and now documents the Bearer scheme.

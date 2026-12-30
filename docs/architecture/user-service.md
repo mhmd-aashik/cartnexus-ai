@@ -38,6 +38,7 @@ stores passwords, issues tokens, or manages roles.
 | `src/auth/jwt-auth.guard.ts` | Bearer extraction, `@Public` bypass, 401 handling. |
 | `src/auth/jwt-verifier.service.ts` | Cached remote JWKS verification (RS256, issuer, audience, expiry). |
 | `src/auth/current-user.decorator.ts`, `authenticated-user.interface.ts`, `public.decorator.ts` | Typed authenticated user and route decorators. |
+| `src/auth/role.enum.ts`, `roles.decorator.ts`, `roles.guard.ts` | RBAC: customer/admin roles, `@Roles()`, global `RolesGuard` (after JWT auth). |
 | `src/database/database.module.ts` | Dedicated `DatabaseModule` providing `DatabaseService`. |
 | `src/database/database.service.ts` | `pg` pool + Drizzle instance, startup connectivity check, pool shutdown. |
 | `src/database/schema.ts` | Drizzle schema entry re-exporting `schema/users.schema.ts`. |

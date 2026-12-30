@@ -6,6 +6,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { AuthenticatedUser } from '../auth/authenticated-user.interface.js';
+import { Role } from '../auth/role.enum.js';
 import type { NewUser, User } from '../database/schema/users.schema.js';
 import {
   USER_REPOSITORY,
@@ -64,9 +66,9 @@ export class UsersService {
     return user;
   }
 
-  async getOwnProfile(id: string, keycloakId: string): Promise<User> {
+  async getProfileForUser(id: string, actor: AuthenticatedUser): Promise<User> {
     const user = await this.getProfileById(id);
-    this.assertOwnership(user, keycloakId);
+    this.assertCanAccess(user, actor);
     return user;
   }
 
@@ -127,19 +129,29 @@ export class UsersService {
     }
   }
 
-  async updateOwnProfile(
+  async updateProfileForUser(
     id: string,
-    keycloakId: string,
     input: UpdateUserInput,
+    actor: AuthenticatedUser,
   ): Promise<User> {
     const user = await this.getProfileById(id);
-    this.assertOwnership(user, keycloakId);
+    this.assertCanAccess(user, actor);
     return this.updateProfile(id, input);
   }
 
-  // Customers may only access their own profile until admin RBAC exists.
-  private assertOwnership(user: User, keycloakId: string): void {
-    if (user.keycloakId !== keycloakId) {
+  async deleteProfileForUser(
+    id: string,
+    actor: AuthenticatedUser,
+  ): Promise<void> {
+    const user = await this.getProfileById(id);
+    this.assertCanAccess(user, actor);
+    await this.deleteProfile(id);
+  }
+
+  // Admins may manage any profile; customers only their own (verified sub).
+  private assertCanAccess(profile: User, actor: AuthenticatedUser): void {
+    const isAdmin = actor.roles.includes(Role.Admin);
+    if (!isAdmin && profile.keycloakId !== actor.sub) {
       throw new ForbiddenException('You can only access your own profile.');
     }
   }
