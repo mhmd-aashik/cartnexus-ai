@@ -25,7 +25,8 @@ that data; Keycloak remains the owner of identity and credentials.
   instance (`drizzle(pool)`). On module init it runs `SELECT 1`; a failure aborts
   startup with a clear `Database connection failed: ...` error. Its pool is closed
   in `onModuleDestroy` during graceful shutdown.
-- No tables or queries are defined yet.
+- The `users` schema and initial migration (`drizzle/0000_init.sql`) are generated
+  but not applied; no queries or CRUD yet (see `docs/architecture/user-database-schema.md`).
 
 ## Files implementing it
 
@@ -35,7 +36,8 @@ that data; Keycloak remains the owner of identity and credentials.
 | `user-service/src/config/app.config.ts` | Maps validated env to `AppConfig.databaseUrl`. |
 | `user-service/src/database/database.module.ts` | Dedicated `DatabaseModule` providing/exporting `DatabaseService`. |
 | `user-service/src/database/database.service.ts` | Creates the `pg` pool and Drizzle instance, runs the startup connectivity check, ends the pool on shutdown. |
-| `user-service/src/database/schema.ts` | Drizzle schema entry (empty; no tables yet). |
+| `user-service/src/database/schema.ts` | Drizzle schema entry re-exporting `schema/users.schema.ts`. |
+| `user-service/src/database/schema/users.schema.ts` | `users` profile table definition. |
 | `user-service/drizzle.config.ts` | Drizzle Kit configuration (`dialect: postgresql`, schema path, output dir, `dbCredentials.url` from `DATABASE_URL`). |
 | `user-service/.env.example` | Shows the `DATABASE_URL` template for `user_db`. |
 | `scripts/provision-user-db.sh` + `scripts/sql/provision-user-db.sql` | Idempotently create the dedicated `user_service` role and `user_db` database from `user-service/.env` without dropping data. |

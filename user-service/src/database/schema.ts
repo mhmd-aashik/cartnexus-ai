@@ -1,2 +1,1 @@
-// Drizzle schema entry; user tables are added when features are implemented.
-export {};
+export * from './schema/users.schema.js';

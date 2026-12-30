@@ -1,4 +1,4 @@
-// Drizzle Kit migration config; the drizzle-kit CLI is not installed yet.
+// Drizzle Kit config for generating SQL migrations.
 export default {
   dialect: 'postgresql',
   schema: './src/database/schema.ts',

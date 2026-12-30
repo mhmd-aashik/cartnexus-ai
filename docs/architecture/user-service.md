@@ -36,7 +36,8 @@ stores passwords, issues tokens, or manages roles.
 | `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`). |
 | `src/database/database.module.ts` | Dedicated `DatabaseModule` providing `DatabaseService`. |
 | `src/database/database.service.ts` | `pg` pool + Drizzle instance, startup connectivity check, pool shutdown. |
-| `src/database/schema.ts` | Drizzle schema entry (no tables yet). |
+| `src/database/schema.ts` | Drizzle schema entry re-exporting `schema/users.schema.ts`. |
+| `src/database/schema/users.schema.ts` | `users` table definition (`id`, `keycloak_id`, email, names, phone, timestamps). |
 | `drizzle.config.ts` | Drizzle Kit config (dialect, schema path, output dir, `DATABASE_URL`). |
 | `src/health/health.module.ts` | Groups the infrastructure health endpoint. |
 | `src/health/health.controller.ts` | `GET /health`, version-neutral and excluded from the global prefix; reads `serviceName` from typed config. |
@@ -118,7 +119,7 @@ cut off mid-request.
 
 | Integration | Plan | Current state |
 |---|---|---|
-| PostgreSQL + Drizzle ORM | Own `user_db` database and dedicated role for customer profiles; schema and migrations owned by this service. | Connection implemented (`DatabaseModule`, `DATABASE_URL`); no tables yet. |
+| PostgreSQL + Drizzle ORM | Own `user_db` database and dedicated role for customer profiles; schema and migrations owned by this service. | Connection + `users` schema and initial migration generated; migration not applied. |
 | Keycloak | Verify Keycloak-issued JWTs on protected endpoints; key profiles by the `sub` claim; realm roles `customer`/`admin` enforced in the service where business rules require. | Nothing configured; no guards or clients installed. |
 | Kong | Route `/api/v1/users` (planned) through the gateway to this service's port 4001. | No route exists in `infrastructure/kong/kong.yml`. |
 

@@ -33,12 +33,15 @@ user-service/
 │   ├── database/
 │   │   ├── database.module.ts     # dedicated DatabaseModule
 │   │   ├── database.service.ts    # pg pool + Drizzle, connectivity check
-│   │   └── schema.ts              # Drizzle schema entry (no tables yet)
+│   │   ├── schema.ts              # re-exports ./schema/users.schema.ts
+│   │   └── schema/
+│   │       └── users.schema.ts    # users table (customer profile)
 │   ├── health/
 │   │   ├── health.controller.ts   # GET /health (outside prefix/versioning)
 │   │   └── health.module.ts
 │   ├── app.module.ts              # ConfigModule.forRoot + DatabaseModule
 │   └── main.ts                    # bootstrap: prefix, versioning, shutdown hooks
+├── drizzle/                       # generated SQL migrations (0000_init.sql)
 ├── drizzle.config.ts              # Drizzle Kit config (migrations)
 ├── .env.example
 ├── .gitignore
@@ -62,8 +65,9 @@ user-service/
 | `rxjs` | Observable utilities used internally by Nest. |
 
 Dev/build tooling: `@nestjs/cli` (build/start), `@nestjs/schematics` (CLI code
-generation), `typescript` (compilation), `@types/node`, `@types/express`, `oxlint` +
-`oxlint-tsgolint` (linting), `prettier` (formatting).
+generation), `typescript` (compilation), `@types/node`, `@types/express`,
+`drizzle-kit` (SQL migrations), `oxlint` + `oxlint-tsgolint` (linting), `prettier`
+(formatting).
 
 No testing frameworks or test files are installed.
 
@@ -127,8 +131,10 @@ Response:
 
 - **PostgreSQL + Drizzle ORM (connection implemented):** the service connects to its
   own `user_db` database through `DatabaseModule`/`DatabaseService` using
-  `DATABASE_URL`; no tables or CRUD yet. See
-  `docs/technologies/user-service-postgresql.md`.
+  `DATABASE_URL`; the `users` schema and initial migration are generated but not
+  applied, and no CRUD endpoints exist yet. See
+  `docs/technologies/user-service-postgresql.md` and
+  `docs/architecture/user-database-schema.md`.
 - **Keycloak:** the service will verify Keycloak-issued JWTs and use the subject
   claim to key profiles. No auth code, guards, or Keycloak client exists yet.
 - **Kong:** a route such as `/api/v1/users` → `user-service:4001` will be added to
