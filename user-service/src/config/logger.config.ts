@@ -1,4 +1,3 @@
-import type { IncomingMessage } from 'node:http';
 import type { ConfigService } from '@nestjs/config';
 import type { Params } from 'nestjs-pino';
 import { stdTimeFunctions } from 'pino';
@@ -49,8 +48,6 @@ function sanitizePath(url: string): string {
   );
 }
 
-type RequestWithCorrelation = IncomingMessage & { correlationId?: string };
-
 export function createLoggerParams(
   configService: ConfigService<{ app: AppConfig }, true>,
 ): Params {
@@ -66,14 +63,9 @@ export function createLoggerParams(
     // Reuse the correlation ID from the middleware; never generate a second request ID.
     genReqId: (req) =>
       resolveCorrelationId(req as unknown as CorrelationRequest),
-    // Correlate application logs emitted during a request via AsyncLocalStorage.
+    // Single source for correlationId: the AsyncLocalStorage context (no duplicate keys).
     mixin: () => {
       const correlationId = getCorrelationId();
-      return correlationId ? { correlationId } : {};
-    },
-    // Ensure the HTTP request log carries the correlation ID too.
-    customProps: (req) => {
-      const correlationId = (req as RequestWithCorrelation).correlationId;
       return correlationId ? { correlationId } : {};
     },
     redact: {

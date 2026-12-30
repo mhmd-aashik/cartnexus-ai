@@ -32,6 +32,7 @@ stores passwords, issues tokens, or manages roles.
 | `src/main.ts` | Bootstrap: Express app via `NestFactory`, port from typed `ConfigService`, global prefix `api`, URI versioning default `1`, graceful shutdown hooks. |
 | `src/common/correlation-id/correlation-id.middleware.ts` | Global `x-correlation-id` middleware (before guards); sets response header and ALS store. |
 | `src/common/correlation-id/correlation-id.context.ts` | `AsyncLocalStorage` store + `getCorrelationId()` accessor. |
+| `src/common/filters/global-exception.filter.ts` | Global `APP_FILTER`: standardized error JSON, generic 500 message, sanitized error log. |
 | `src/app.module.ts` | Root module; `ConfigModule.forRoot`, feature modules, and global middleware registration. |
 | `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`, `DATABASE_URL`, `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `LOG_LEVEL`. |
 | `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`, `keycloakIssuer`, `keycloakAudience`, `logLevel`). |

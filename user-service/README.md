@@ -38,9 +38,11 @@ user-service/
 │   │   ├── current-user.decorator.ts
 │   │   └── public.decorator.ts
 │   ├── common/
-│   │   └── correlation-id/
-│   │       ├── correlation-id.context.ts    # AsyncLocalStorage store + accessor
-│   │       └── correlation-id.middleware.ts # x-correlation-id handling
+│   │   ├── correlation-id/
+│   │   │   ├── correlation-id.context.ts    # AsyncLocalStorage store + accessor
+│   │   │   └── correlation-id.middleware.ts # x-correlation-id handling
+│   │   └── filters/
+│   │       └── global-exception.filter.ts   # APP_FILTER standardized errors
 │   ├── config/
 │   │   ├── app.config.ts          # typed 'app' config (registerAs)
 │   │   ├── env.validation.ts      # env validation (incl. DATABASE_URL)

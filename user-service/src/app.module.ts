@@ -4,9 +4,11 @@ import {
   type NestModule,
 } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module.js';
 import { CorrelationIdMiddleware } from './common/correlation-id/correlation-id.middleware.js';
+import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
 import type { AppConfig } from './config/app.config.js';
 import appConfig from './config/app.config.js';
 import { validateEnv } from './config/env.validation.js';
@@ -38,6 +40,10 @@ import { UsersModule } from './users/users.module.js';
     DatabaseModule,
     HealthModule,
     UsersModule,
+  ],
+  providers: [
+    // Single global error handler: standardized responses + one server-side error log.
+    { provide: APP_FILTER, useClass: GlobalExceptionFilter },
   ],
 })
 export class AppModule implements NestModule {

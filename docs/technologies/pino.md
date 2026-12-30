@@ -36,6 +36,8 @@
     (messages contain no personal data).
   - `DatabaseService` logs `error` (`DatabaseService` context) when the startup
     connectivity check fails, then aborts startup; successful connection logs `info`.
+  - `GlobalExceptionFilter` logs unexpected 5xx errors once through Pino with a
+    sanitized root-cause summary (no SQL/params/stack); clients get a generic message.
 - **Configurable level:** validated `LOG_LEVEL` env variable.
 
 ## Log structure
