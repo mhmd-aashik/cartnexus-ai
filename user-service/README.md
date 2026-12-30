@@ -29,7 +29,8 @@ user-service/
 ├── src/
 │   ├── config/
 │   │   ├── app.config.ts          # typed 'app' config (registerAs)
-│   │   └── env.validation.ts      # env validation (incl. DATABASE_URL)
+│   │   ├── env.validation.ts      # env validation (incl. DATABASE_URL)
+│   │   └── swagger.config.ts      # dev-only Swagger at /docs, /docs-json
 │   ├── database/
 │   │   ├── database.module.ts     # dedicated DatabaseModule
 │   │   ├── database.service.ts    # pg pool + Drizzle, connectivity check
@@ -69,6 +70,7 @@ user-service/
 | `@nestjs/config` | Centralized, validated and cached environment configuration (`ConfigModule`, `ConfigService`). |
 | `@nestjs/core` | Application bootstrap (`NestFactory`) and runtime. |
 | `@nestjs/platform-express` | Express HTTP adapter used by Nest. |
+| `@nestjs/swagger` | Dev-only OpenAPI document generation and Swagger UI (`/docs`, `/docs-json`). |
 | `class-transformer` | Converts plain request payloads/queries to typed DTO instances (explicit numeric conversion for pagination). |
 | `class-validator` | Declarative validation rules on DTO classes, enforced by the global `ValidationPipe`. |
 | `drizzle-orm` | Type-safe PostgreSQL ORM/query builder; creates the Drizzle instance. |

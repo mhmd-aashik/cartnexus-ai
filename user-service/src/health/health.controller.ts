@@ -1,5 +1,6 @@
 import { Controller, Get, VERSION_NEUTRAL } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AppConfig } from '../config/app.config.js';
 
 export interface HealthResponse {
@@ -9,6 +10,7 @@ export interface HealthResponse {
 }
 
 // Infrastructure probe: stable across API versions, outside the global prefix and versioning.
+@ApiTags('health')
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(
@@ -16,6 +18,17 @@ export class HealthController {
   ) {}
 
   @Get()
+  @ApiOperation({ summary: 'Service health check' })
+  @ApiOkResponse({
+    description: 'Service is healthy.',
+    schema: {
+      example: {
+        status: 'ok',
+        service: 'user-service',
+        timestamp: '2026-12-30T11:25:00.000Z',
+      },
+    },
+  })
   check(): HealthResponse {
     const { serviceName } = this.configService.get('app', { infer: true });
 

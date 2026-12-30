@@ -1,7 +1,14 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export class PaginationDto {
+  @ApiPropertyOptional({
+    description: 'Page number (1-based).',
+    minimum: 1,
+    default: 1,
+    type: Number,
+  })
   // Query strings are explicitly converted to numbers before integer validation.
   @IsOptional()
   @Type(() => Number)
@@ -9,6 +16,13 @@ export class PaginationDto {
   @Min(1)
   page: number = 1;
 
+  @ApiPropertyOptional({
+    description: 'Items per page (1-100).',
+    minimum: 1,
+    maximum: 100,
+    default: 20,
+    type: Number,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

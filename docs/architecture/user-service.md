@@ -33,6 +33,7 @@ stores passwords, issues tokens, or manages roles.
 | `src/app.module.ts` | Root module; `ConfigModule.forRoot` (global, cached, validated, `app` config loaded) and `HealthModule`. |
 | `src/config/env.validation.ts` | Pure TypeScript validation/normalization of `NODE_ENV`, `PORT`, `SERVICE_NAME`, `DATABASE_URL`; throws on invalid values. |
 | `src/config/app.config.ts` | `registerAs('app')` typed `AppConfig` (`nodeEnv`, `port`, `serviceName`, `databaseUrl`). |
+| `src/config/swagger.config.ts` | Development-only Swagger UI (`/docs`) and OpenAPI JSON (`/docs-json`). |
 | `src/database/database.module.ts` | Dedicated `DatabaseModule` providing `DatabaseService`. |
 | `src/database/database.service.ts` | `pg` pool + Drizzle instance, startup connectivity check, pool shutdown. |
 | `src/database/schema.ts` | Drizzle schema entry re-exporting `schema/users.schema.ts`. |
